@@ -13,6 +13,12 @@ async function withServer(fn) {
     apiToken: 'test-token',
     configPath: '/tmp/corenas-gateway-test-' + process.pid + '.json',
     bootstrapToken: 'test-bootstrap',
+    zfsAdapter: {
+      capabilities: async () => ({ available: false, zpool: false, zfs: false, mode: 'unavailable', mutations: false }),
+      status: async () => ({ available: false, pools: [] }),
+      datasets: async () => ({ available: false, datasets: [] }),
+      inspectImports: async () => ({ available: false, scanned: false, imports: [], message: 'blocked in fixture' }),
+    },
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
@@ -51,10 +57,13 @@ test('health and read-only inventory endpoints are available', async () => {
     assert.equal((await disks.json()).disks[0].serial, 'fixture-serial');
 
     const storage = await fetch(base + '/api/v1/storage/status', { headers });
-    assert.equal((await storage.json()).backend, 'unconfigured');
+    assert.equal((await storage.json()).backend, 'unavailable');
 
     const jobs = await fetch(base + '/api/v1/jobs', { headers });
     assert.deepEqual((await jobs.json()).jobs, []);
+
+    const audit = await fetch(base + '/api/v1/audit', { headers });
+    assert.ok((await audit.json()).entries.length >= 1);
   });
 });
 

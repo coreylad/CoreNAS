@@ -80,6 +80,8 @@ management and storage ownership remain.
 - [x] Add an installer plan endpoint that requires disk identity and backup
       acknowledgment but always returns non-executable, destructive=false.
 - [x] Add a read-only storage service seam that fails closed for mutations.
+- [x] Add OpenZFS capability detection, read-only pool/dataset status,
+      import-scan blocking, audit entries, and a fixture-only harness.
 - [x] Add bearer-token authentication when configured, otherwise enforce
       loopback-only access.
 - [x] Persist a hashed first-boot admin token and issue HttpOnly session cookies.
@@ -93,9 +95,9 @@ management and storage ownership remain.
 
 **Dependencies:** Now 1; no storage backend is required.
 
-**Proof/tests:** services/gateway npm test; injected fixture providers; bearer
-401 behavior; capability response; Vite proxy/build; no write endpoint,
-generic shell, partition, format, wipe, or pool operation.
+**Proof/tests:** services/gateway npm test and test:harness; injected fixture
+providers; bearer 401 behavior; capability response; Vite proxy/build; no
+write endpoint, generic shell, partition, format, wipe, or pool operation.
 
 **Exit:** the UI can obtain real read-only system/inventory data through a
 documented local API without exposing credentials or disk mutation.
@@ -105,6 +107,8 @@ documented local API without exposing credentials or disk mutation.
 ### Next 1: Complete read-only appliance services
 
 - [x] Establish the initial disk, network, and system inventory service seam.
+- [x] Add OpenZFS capability detection and read-only pool/dataset status.
+- [x] Wire live backend status into the Storage view.
 - [ ] Add health, firmware mode, and richer stable disk identity reporting.
 - [ ] Define Debian package/service boundaries and disable VMs, transcoding,
       and apps by default.
@@ -143,8 +147,10 @@ destructive operations remain disabled by default.
 
 ### Next 3: Storage-backed Debian profile
 
-- Select and validate Debian kernel/userspace/OpenZFS packaging strategy.
-- Implement OpenZFS/ZFS discovery first, then pool/dataset/snapshot operations.
+- [ ] Select and validate Debian kernel/userspace/OpenZFS packaging strategy.
+- [x] Implement OpenZFS/ZFS capability/status discovery with fixture coverage.
+- [ ] Implement pool/dataset/snapshot mutations only after the disposable
+      VM/loopback safety harness proves them safe.
 - Add SMB/NFS shares, permissions, quotas, and job progress.
 - Define encryption, replacement, import, and recovery behavior before
   enabling destructive UI actions.
@@ -216,16 +222,14 @@ low-end hardware and its limits are visible before installation.
 
 ## Next three concrete engineering tasks
 
-1. **Add CI contract checks:** run the apps/web build, scaffold shell syntax,
-   deploy/debian/build.sh --check, and git diff --check in a dedicated
-   non-destructive job; keep all image builds manual.
-2. **Specify the read-only gateway contract:** add the endpoint/schema,
-   capability states, and fixture inventory format for system, network, disks,
-   and jobs; do not enable writes.
-3. **Demo ISO proof — first artifact complete:** the repository contains a
-   UEFI x86_64 inventory-only ISO, checksum, and manifest. It has been booted
-   through GRUB and the CoreNAS initramfs with isolated QEMU/OVMF; hardware and
-   network validation on the M72e remains outstanding.
+1. **Add CI contract checks:** run gateway tests, the apps/web build, scaffold
+   shell syntax, deploy/debian/build.sh --check, and git diff --check in a
+   dedicated non-destructive job; keep all image builds manual.
+2. **Build the disposable ZFS harness:** validate loopback/VM-backed pool and
+   import fixtures without exposing host block devices, then capture safety
+   evidence before considering any mutation endpoint.
+3. **Replace storage mock surfaces:** consume live pool/dataset status in the UI
+   and add a read-only job/audit view before enabling any storage mutation.
 
 ## Research-only tracks
 

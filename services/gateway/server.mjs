@@ -7,6 +7,8 @@ import { randomBytes } from 'node:crypto';
 import { collectDisks, collectNetwork, collectSystem } from './inventory.mjs';
 import { planInstallation } from './installer.mjs';
 import { createReadOnlyStorageService } from './storage.mjs';
+import { createZfsAdapter } from './zfs.mjs';
+import { createAuditLog, createSafeJobRegistry } from './audit.mjs';
 import { loadConfig, tokenMatches } from './config.mjs';
 
 const DEFAULT_HOST = process.env.CORENAS_HOST ?? '127.0.0.1';
@@ -80,8 +82,11 @@ export function createGateway({
   configPath,
   bootstrapToken,
   webRoot = DEFAULT_WEB_ROOT,
+  zfsAdapter = createZfsAdapter(),
 } = {}) {
-  const storage = createReadOnlyStorageService({ inventory });
+  const audit = createAuditLog();
+  const jobs = createSafeJobRegistry();
+  const storage = createReadOnlyStorageService({ inventory, adapter: zfsAdapter, audit });
   const persisted = loadConfig({ path: configPath, bootstrapToken });
   const sessions = new Map();
   const configuredToken = apiToken || null;
@@ -148,7 +153,9 @@ export function createGateway({
       if (req.method === 'GET' && url.pathname === '/api/v1/network/interfaces') return json(res, 200, { interfaces: await network() });
       if (req.method === 'GET' && url.pathname === '/api/v1/disks') return json(res, 200, { disks: await disks() });
       if (req.method === 'GET' && url.pathname === '/api/v1/storage/status') return json(res, 200, await storage.getStatus());
-      if (req.method === 'GET' && url.pathname === '/api/v1/jobs') return json(res, 200, { jobs: [] });
+      if (req.method === 'GET' && url.pathname === '/api/v1/storage/imports') return json(res, 200, await storage.inspectImports());
+      if (req.method === 'GET' && url.pathname === '/api/v1/audit') return json(res, 200, { entries: audit.list() });
+      if (req.method === 'GET' && url.pathname === '/api/v1/jobs') return json(res, 200, { jobs: jobs.list() });
       if (req.method === 'POST' && url.pathname === '/api/v1/install/plan') {
         return json(res, 200, planInstallation(await body(req), { disks: await disks() }));
       }

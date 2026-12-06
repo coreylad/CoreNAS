@@ -70,6 +70,14 @@ export function Storage({ onAction, gateway }: StorageProps) {
       </div>
 
       {gateway && (
+        <Card className="dataset-card" title="Storage service" eyebrow="Live read-only status">
+          <div className="summary-row"><span>Backend</span><strong>{gateway.storage.backend}</strong></div>
+          <div className="summary-row"><span>Mode</span><strong>{gateway.storage.mode}</strong></div>
+          <p className="muted small">{gateway.storage.message}</p>
+        </Card>
+      )}
+
+      {gateway && (
         <Card className="dataset-card" title="Detected disks" eyebrow="Read-only hardware inventory" padded={false}>
           <div className="table-wrap">
             <table className="data-table">

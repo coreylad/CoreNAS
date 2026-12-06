@@ -6,7 +6,8 @@
   "description": "CoreNAS local read-only gateway and installer safety seam",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "test:harness": "node disposable-harness.mjs"
   },
   "engines": { "node": ">=20" }
 }
