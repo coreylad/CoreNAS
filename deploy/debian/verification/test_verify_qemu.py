@@ -48,6 +48,43 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(c.token, 'test-secret')
         self.assertNotIn(b'test-secret', v.redact(line))
 
+    def test_fatal_serial_every_split_before_replies_or_success(self):
+        for marker in v.FATAL_SERIAL:
+            for split in range(len(marker) + 1):
+                with self.subTest(marker=marker, split=split):
+                    c, sent = v.Conversation(), []
+                    with self.assertRaisesRegex(RuntimeError, 'guest kernel panic'):
+                        c.feed(marker[:split], sent.append)
+                        c.feed(marker[split:] + v.PROMPTS[0][0] + v.COMPLETE, sent.append)
+                    self.assertEqual(sent, [])
+
+    def test_fatal_serial_before_buffer_truncation(self):
+        with self.assertRaisesRegex(RuntimeError, 'guest kernel panic'):
+            v.Conversation().feed(v.FATAL_SERIAL[0] + b'x' * 140000, lambda _: None)
+
+    def test_fake_process_panic_install_and_boot_redacted_cleanup(self):
+        # Sleep after the panic: a timeout/EOF must not be needed to fail.
+        for interact in (True, False):
+            with self.subTest(interact=interact), tempfile.TemporaryDirectory() as d:
+                log = Path(d) / 'serial'
+                script = ("import sys,time; "
+                          "sys.stdout.write('CoreNAS first-boot token (store securely, shown once): do-not-leak'); "
+                          "sys.stdout.flush(); time.sleep(.05); "
+                          "print('\\nKernel pan',end='',flush=True); time.sleep(.05); "
+                          "print('ic - not syncing: Attempted to kill init!',flush=True); time.sleep(60)")
+                with self.assertRaisesRegex(RuntimeError, 'guest kernel panic') as error:
+                    with v.VM([sys.executable, '-u', '-c', script], log) as vm:
+                        deadline = time.monotonic() + 5
+                        while time.monotonic() < deadline:
+                            vm.pump(interact)
+                        self.fail('fatal serial was not detected promptly')
+                self.assertIsNotNone(vm.process.poll())
+                # The panic diagnostic deliberately contains no guest text.
+                self.assertNotIn('do-not-leak', str(error.exception))
+                data = log.read_bytes()
+                self.assertIn(b'[REDACTED]', data)
+                self.assertNotIn(b'do-not-leak', data)
+
     def test_commands_disk_only_and_fresh_vars(self):
         install = v.command('qemu', '/code', '/install-vars', '/scratch', iso='/iso')
         boot = v.command('qemu', '/code', '/boot-vars', '/scratch', port=8080)
@@ -56,6 +93,7 @@ class HarnessTests(unittest.TestCase):
         self.assertIn('file=/scratch,format=raw,if=none,id=install-disk', install)
         self.assertIn('ide-hd,drive=install-disk,bus=ide.0,unit=0,serial=CORENAS-VERIFY-DISK', install)
         for cmd in (install, boot):
+            self.assertEqual(cmd[cmd.index('-cpu') + 1], 'max')
             for i, arg in enumerate(cmd[:-1]):
                 if arg == '-drive':
                     self.assertNotIn('serial=', cmd[i + 1])

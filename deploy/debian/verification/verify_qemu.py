@@ -34,6 +34,10 @@ PROMPTS = [
     (b'Type INSTALL CORENAS TO /dev/sda to erase and install: ', b'INSTALL CORENAS TO /dev/sda\n'),
 ]
 COMPLETE = b'CoreNAS installation completed.'
+# Fixed diagnostics only: never copy guest text (which may contain tokens) to errors.
+FATAL_SERIAL = (b'Kernel panic - not syncing', b'Attempted to kill init',
+                b'invalid opcode')
+FATAL_TAIL = max(map(len, FATAL_SERIAL)) - 1
 
 
 def redact(data):
@@ -63,8 +67,15 @@ class Conversation:
         self.stage = 0
         self.data = b''
         self.token = None
+        self.fatal_tail = b''
 
     def feed(self, chunk, send):
+        # Check before prompt replies/completion and before truncating the buffer.
+        # This runs for both install and installed boot, even without interaction.
+        scan = self.fatal_tail + chunk
+        self.fatal_tail = scan[-FATAL_TAIL:]
+        if any(marker in scan for marker in FATAL_SERIAL):
+            raise RuntimeError('guest kernel panic or invalid opcode; see redacted serial log')
         self.data = (self.data + chunk)[-131072:]
         match = TOKEN.search(self.data)
         if match and b'\n' in self.data[match.end():]:
@@ -142,7 +153,11 @@ class VM:
 
 
 def command(qemu, code, variables, disk, iso=None, port=None):
-    result = [qemu, '-machine', 'pc', '-accel', 'tcg', '-m', '512', '-smp', '1',
+    result = [qemu, '-machine', 'pc', '-accel', 'tcg',
+              # Host tools/libraries are copied into both initrds. qemu64 (the
+              # implicit default) lacks AVX/XSAVE and cannot run newer runtimes.
+              # max exposes TCG's emulated features, not host/KVM passthrough.
+              '-cpu', 'max', '-m', '512', '-smp', '1',
               '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot',
               '-drive', f'if=pflash,format=raw,readonly=on,file={code}',
               '-drive', f'if=pflash,format=raw,file={variables}',
