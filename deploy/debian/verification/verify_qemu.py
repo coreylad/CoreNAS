@@ -38,9 +38,12 @@ COMPLETE = b'CoreNAS installation completed.'
 FATAL_SERIAL = (b'Kernel panic - not syncing', b'Attempted to kill init',
                 b'invalid opcode', b'maximum recursion depth exceeded',
                 b'CoreNAS installed boot configuration not found')
+RUNTIME_SERIAL = (b'CoreNAS runtime Node launch failed',
+                  b'CoreNAS runtime gateway exited:',
+                  b'node: not found', b'/usr/bin/node: not found')
 REFUSAL_SERIAL = (b'Unsafe install target:', b'Nothing was changed.',
                   b'nothing was changed.', b'Install refused; no further writes.')
-FATAL_TAIL = max(map(len, FATAL_SERIAL + REFUSAL_SERIAL)) - 1
+FATAL_TAIL = max(map(len, FATAL_SERIAL + REFUSAL_SERIAL + RUNTIME_SERIAL)) - 1
 
 
 def redact(data):
@@ -79,6 +82,8 @@ class Conversation:
         self.fatal_tail = scan[-FATAL_TAIL:]
         if any(marker in scan for marker in FATAL_SERIAL):
             raise RuntimeError('guest kernel panic or invalid opcode; see redacted serial log')
+        if any(marker in scan for marker in RUNTIME_SERIAL):
+            raise RuntimeError('guest runtime launch failed; see redacted serial log')
         if any(marker in scan for marker in REFUSAL_SERIAL):
             raise RuntimeError('guest installer refused installation; see redacted serial log')
         self.data = (self.data + chunk)[-131072:]

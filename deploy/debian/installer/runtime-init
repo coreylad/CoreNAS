@@ -24,10 +24,18 @@ for path in /sys/class/net/*; do
   udhcpc -b -n -q -t 5 -i "$iface" 2>/dev/null || true
 done
 
+if ! /usr/bin/node --version >/dev/null 2>&1; then
+  echo 'CoreNAS runtime Node launch failed' >&2
+  while :; do sleep 3600; done
+fi
+
 echo 'CoreNAS installed appliance starting.'
 echo 'The web gateway will be available on port 8080.'
 mkdir -p /var/lib/corenas
 CORENAS_HOST=0.0.0.0 CORENAS_PORT=8080 CORENAS_CONFIG_PATH=/var/lib/corenas/config.json \
-  node /opt/corenas/gateway/server.mjs </dev/console >/dev/console 2>&1 &
+  /usr/bin/node /opt/corenas/gateway/server.mjs </dev/console >/dev/console 2>&1 &
+gateway_pid=$!
+wait "$gateway_pid" && gateway_status=0 || gateway_status=$?
+echo "CoreNAS runtime gateway exited: $gateway_status" >&2
 
 while :; do sleep 3600; done

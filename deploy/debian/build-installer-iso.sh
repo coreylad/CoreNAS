@@ -75,7 +75,7 @@ copy_tool() {
 copy_busybox_tree "$BUILD_DIR/installer-root"
 copy_busybox_tree "$BUILD_DIR/target-root"
 for tool in sfdisk mkfs.fat mkfs.ext4 mount umount lsblk blkid partprobe cpio; do copy_tool "$tool" "$BUILD_DIR/installer-root"; done
-copy_tool node "$BUILD_DIR/target-root"
+python3 "$ROOT_DIR/deploy/debian/installer/runtime_binary.py" "$(command -v node)" "$BUILD_DIR/target-root"
 copy_tool lsblk "$BUILD_DIR/target-root"
 copy_tool blkid "$BUILD_DIR/target-root"
 copy_libs "$BUSYBOX" "$BUILD_DIR/installer-root"
