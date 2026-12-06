@@ -50,6 +50,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y busybox cpio dosfstools grub-efi-amd64-bin grub-common linux-image-generic mtools xorriso zstd
+          sudo chmod a+r /boot/vmlinuz-*
 
       - name: Set up Node
         uses: actions/setup-node@v4
