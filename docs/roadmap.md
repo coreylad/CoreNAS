@@ -25,11 +25,13 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
       the primary appliance, with Debian live build as fallback/prototype.
 - [ ] Define a constrained 4–8 GiB UI/gateway-only mode while the lightweight
       storage backend is not ready.
+- [ ] Keep SCALE TS-25.10.8 as the baseline; evaluate CORE 13.3-U1.2 only
+      through the disposable FreeBSD/UEFI/M72e proof gate in decision 0006.
 - [ ] Keep the explicit ownership and installation boundary in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
 
 The earlier Debian/CoreNAS versus TrueNAS middleware spike remains useful
 background in [decision 0003](decisions/0003-debian-and-truenas-middleware.md).
-The final fork baseline and staged milestones are in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
+The final fork baseline and staged milestones are in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md). CORE comparison and its conditional gate are in [decision 0006](decisions/0006-core-vs-scale-baseline.md).
 
 ## Phase 1 — Read-only live connection
 
@@ -65,7 +67,8 @@ The final fork baseline and staged milestones are in [decision 0005](decisions/0
 ## Phase 4 — TrueNAS-derived CoreNAS appliance
 
 - [x] Pin the TS-25.10.8 TrueNAS-derived baseline and add a manual capacity-gated verification workflow.
-- [ ] Reproduce the baseline in a disposable Debian build VM (package/ISO build remains gated).
+- [ ] Reproduce the SCALE baseline in a disposable Debian build VM (package/ISO build remains gated).
+- [ ] Evaluate CORE 13.3-U1.2 in a disposable FreeBSD 13.x build VM; do not switch baselines until the architecture gate passes.
 - [ ] Boot the unmodified baseline in a disposable UEFI x86_64 VM before CoreNAS changes.
 - [ ] Add read-only CoreNAS gateway/UI integration and first-boot hardware discovery.
 - [ ] Future installer requires explicit disk identity, backup warning, target selection, and destructive confirmation.
