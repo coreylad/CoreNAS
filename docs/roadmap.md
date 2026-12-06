@@ -6,9 +6,7 @@ RAM as a practical minimum and 12–16 GiB as preferred, with low CPU/RAM use,
 wired Ethernet, and SSD boot. 4–8 GiB systems remain UI/gateway-only or
 constrained lab targets until a lighter backend exists.
 
-TrueNAS SCALE/CORE and historical builders are optional research, migration,
-compatibility, and interoperability inputs. They are never dependencies for
-the Debian image, installer, runtime, or release process.
+The Debian image, installer, runtime, and release process are self-contained.
 
 ## How to read this roadmap
 
@@ -30,8 +28,8 @@ Status: **in progress**
 
 - Keep Debian as the only active product base and installer direction.
 - Document the gateway as a working read-only vertical slice, not a placeholder.
-- Label the remaining mock UI surfaces, inventory-only ISO, and research-only
-  TrueNAS tracks honestly; none is the feature-complete product.
+- Label the remaining mock UI surfaces and inventory-only ISO honestly; neither
+  is the feature-complete product.
 - Extend CI beyond the web build to run gateway tests, fixture harness tests,
   documentation checks, shell syntax, and non-destructive Debian checks.
 - Keep every release at `0.x.y-pre-alpha.n` until the owner authorizes v1.
@@ -39,11 +37,10 @@ Status: **in progress**
 **Dependencies:** repository and decision 0007.
 
 **Proof/tests:** web build; gateway tests and disposable fixture harness;
-bash -n for scaffold scripts; `deploy/debian/build.sh --check`; `git diff --check`; research workflow assertions show manual-only/no push trigger.
+bash -n for scaffold scripts; `deploy/debian/build.sh --check`; `git diff --check`; the release workflow remains pre-alpha and no storage writes are enabled.
 
 **Exit:** CI and local checks distinguish a working read-only foundation from a
-buildable, installable, or feature-complete NAS, and no document calls TrueNAS
-the product baseline.
+buildable, installable, or feature-complete NAS.
 
 ### Now 2: Reproducible Debian validation artifact (not the product)
 
@@ -112,15 +109,14 @@ documented local API without exposing credentials or disk mutation.
 - [ ] Add health, firmware mode, and richer stable disk identity reporting.
 - [ ] Define Debian package/service boundaries and disable VMs, transcoding,
       and apps by default.
-- [ ] Add an optional TrueNAS compatibility/migration adapter only behind a
-      separate capability; it must not be required by the appliance.
+- [ ] Define standard migration/import formats without adding an external
+      appliance runtime dependency.
 
 **Dependencies:** Now 2 and Now 3; the current gateway slice is not sufficient
 for production installation or storage management.
 
 **Proof/tests:** unit tests with fixture inventories; disposable VM checks;
-M72e inventory capture; adapter tests against a disposable or mock TrueNAS
-endpoint only if the adapter is implemented.
+M72e inventory capture; migration tests use documented local fixtures only.
 
 **Exit:** a lab user can inspect a Debian CoreNAS system and its disks without
 any write-capable endpoint enabled.
@@ -231,18 +227,10 @@ low-end hardware and its limits are visible before installation.
 3. **Replace storage mock surfaces:** consume live pool/dataset status in the UI
    and add a read-only job/audit view before enabling any storage mutation.
 
-## Research-only tracks
-
-- Review pinned historical SCALE and CORE metadata for migration and
-  compatibility lessons.
-- Keep their workflows manual and research-only; no matching runner or source
-  checkout is required for normal development.
-- Never make a TrueNAS source tree, ISO, middleware package, or historical
-  builder a Debian CoreNAS prerequisite.
 
 ## Non-goals for v1
 
-- Treating historical TrueNAS builders as maintained upstream.
+- Depending on an external appliance or vendor middleware.
 - A generic shell or unsafe automatic disk handling.
 - Kubernetes orchestration or a cloud control plane.
 - Supporting every legacy NAS release or every old mini-server.

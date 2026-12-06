@@ -9,8 +9,7 @@ ownership.
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-f59e0b)](#status)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0f766e)](LICENSE)
 
-> CoreNAS is independent software. It is not affiliated with, endorsed by,
-> sponsored by, or supported by iXsystems, TrueNAS, or HexOS.
+> CoreNAS is independent software, built as a Debian-native project for low-end hardware.
 
 ## Product target
 
@@ -29,14 +28,9 @@ The inventory-only ISO is a temporary boot and safety-validation artifact, not
 the product endpoint. Everything remains pre-alpha until Corey explicitly
 authorizes a v1 release.
 
-TrueNAS SCALE and CORE are optional research, compatibility, migration, and
-interoperability inputs only. They are not CoreNAS's base OS, installer
-dependency, or runtime baseline. CoreNAS does not redistribute TrueNAS ISOs or
-present upstream components as CoreNAS.
-
-Upstream components retain their own licenses, copyrights, trademarks, and
+Third-party components retain their own licenses, copyrights, trademarks, and
 attribution requirements. Any reuse or bundled component requires component
-review and appropriate notices. Nothing here is a legal conclusion.
+review and appropriate notices.
 
 ## Current status
 
@@ -131,7 +125,6 @@ See [docs/roadmap.md](docs/roadmap.md) and
 ├── apps/web/              # React + Vite UI
 ├── services/gateway/      # local API, auth/session, read-only adapters
 ├── deploy/debian/         # Debian validation image and future installer
-├── deploy/image/          # legacy/reference TrueNAS research notes
 ├── docs/                  # architecture, decisions, roadmap, hardware notes
 ├── assets/                # brand assets
 ├── CONTRIBUTING.md

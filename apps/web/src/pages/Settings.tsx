@@ -50,7 +50,7 @@ export function Settings({ theme, onToggleTheme, onAction, gateway }: SettingsPr
         <Card title="Updates" eyebrow="CoreNAS 0.1.0" className="settings-card">
           <div className="update-row">
             <span className="quick-icon"><Icon name="download" size={19} /></span>
-            <div><strong>You’re up to date</strong><span>Last checked 2 minutes ago · TrueNAS 25.04</span></div>
+            <div><strong>You’re up to date</strong><span>Last checked 2 minutes ago · CoreNAS pre-alpha</span></div>
             <button className="button subtle" type="button" onClick={() => onAction('Update check started (prototype)')}>Check again</button>
           </div>
           <p className="muted small">CoreNAS will never install an update without asking. A snapshot is taken first.</p>

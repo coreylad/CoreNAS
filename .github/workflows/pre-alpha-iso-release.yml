@@ -104,8 +104,8 @@ jobs:
           CoreNAS $VERSION pre-alpha test image.
 
           This is an inventory-only Debian demo image, not a production NAS installer.
-          It does not partition, format, import, or create storage pools. TrueNAS is
-          not included and is not a dependency.
+          It does not partition, format, import, or create storage pools. No external
+          NAS product or vendor runtime is included or required.
 
           Intended for disposable UEFI x86_64 VM or spare-hardware testing only.
           EOF

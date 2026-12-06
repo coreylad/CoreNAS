@@ -53,18 +53,11 @@ are product constraints.
 5. SMB/NFS, permissions, snapshots, updates, rollback, and recovery.
 6. Hardware matrix and low-end pre-alpha release gates.
 
-## TrueNAS boundary
+## Platform boundary
 
-TrueNAS SCALE/CORE and historical `scale-build`, `core-build`, and
-middleware repositories are optional reference inputs for compatibility,
-migration, and research. They are not the base OS, installer dependency,
-active baseline, or runtime dependency. CoreNAS is not a TrueNAS product and
-does not redistribute TrueNAS ISOs.
-
-Any reused component requires source pinning, license/attribution review,
-trademark review, security maintenance planning, and independent tests. This
-decision supersedes earlier fork-primary proposals; those remain historical
-research records.
+CoreNAS is self-contained and does not depend on another NAS product, vendor
+middleware, or external appliance runtime. Future migrations must use documented
+standard formats and isolated tooling.
 
 ## Release boundary
 

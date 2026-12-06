@@ -5,8 +5,8 @@
 CoreNAS is an independent, Debian-native all-in-one NAS appliance, not a
 control panel for another product. The long-term product owns boot and
 installer safety, storage lifecycle, OpenZFS/ZFS, SMB/NFS, upgrades, recovery,
-and the gateway/UI. TrueNAS is optional research, compatibility, and migration
-input; it is not the base OS or a runtime dependency.
+and the gateway/UI. The appliance is self-contained and does not depend on an
+external NAS product or vendor runtime.
 
 The current repository is a pre-alpha foundation, not a feature-complete
 release. The gateway and UI already provide a working read-only vertical slice;
@@ -47,7 +47,7 @@ app workloads are disabled by default.
 │                        │ recovery          │                  │
 │                        └───────────────────┘                  │
 └──────────────────────────────────────────────────────────────┘
-             optional TrueNAS adapter / migration tooling
+             optional migration tooling
 ```
 
 ## Components
@@ -94,12 +94,10 @@ CoreNAS will own these boundaries in stages:
 Each service begins read-only and is tested in disposable VMs and on spare
 hardware before writes are enabled.
 
-### Optional TrueNAS compatibility layer
+### Optional migration tooling
 
-A separate adapter may read TrueNAS APIs or assist migration from TrueNAS
-systems. It is not required to boot, install, or operate the Debian appliance.
-TrueNAS builders, middleware repositories, and historical manifests remain
-research evidence only.
+Future migration tooling may import documented standard data and configuration
+formats. It is not required to boot, install, or operate the Debian appliance.
 
 ## Safety model
 
@@ -134,6 +132,6 @@ it is not the official feature-complete product. Release versioning stays
 - How should SMB/NFS identity, ACLs, and recovery map to the UI?
 - What upgrade and rollback mechanism works on old SSD boot devices?
 - Which health, SMART, controller, and disk-replacement signals are reliable?
-- Which TrueNAS migration/API capabilities are useful without runtime coupling?
+- Which standard migration formats and APIs should CoreNAS support?
 - Should the gateway later move from dependency-free Node to Go after measured
   footprint data, rather than assumption?

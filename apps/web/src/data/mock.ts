@@ -2,7 +2,7 @@ import type { Activity, App, NetworkInterface, Person, Pool } from '../types';
 
 export const system = {
   hostname: 'corenas',
-  edition: 'CoreNAS 0.1 · TrueNAS 25.04',
+  edition: 'CoreNAS 0.1 · Debian appliance',
   uptime: '12d 4h',
   health: 96,
   cpu: 18,

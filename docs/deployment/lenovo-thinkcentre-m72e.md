@@ -16,7 +16,7 @@ It is a low-end validation profile, not an install-image compatibility promise.
 
 The 12 GiB memory meets the practical 8 GiB floor and the lower end of the
 preferred 12–16 GiB range. This is the reference low-end target, not evidence
-that every M72e variant or stock TrueNAS release is supported.
+that every M72e variant or every Debian storage combination is supported.
 
 ## Product tier
 
@@ -44,10 +44,9 @@ replaceable media and the roadmap safety harness are available.
 - Prefer wired `enp2s0`; Wi-Fi is not a prerequisite.
 - Avoid VMs, transcoding, apps, and other heavy workloads at first.
 
-TrueNAS documentation has historically cited 8 GB RAM, a 20 GB SSD boot
-device, and two identically sized devices for a single pool as baseline
-guidance. That does not make the current one-disk USB layout redundant or make
-TrueNAS a CoreNAS dependency.
+A practical storage-backed baseline is 8 GB RAM, an SSD boot device, and
+multiple directly attached data devices when redundancy is required. That does
+not make the current one-disk USB layout redundant or production-safe.
 
 ## Still required before storage or install work
 
@@ -68,5 +67,4 @@ profile rather than a supported production system.
 
 - [CoreNAS deployment notes](../../deploy/README.md)
 - [CoreNAS roadmap](../roadmap.md)
-- [Optional TrueNAS integration notes](../truenas-integration.md)
-- [TrueNAS Hardware Guide](https://www.truenas.com/docs/scale/gettingstarted/tnhardwareguide/)
+- [CoreNAS architecture](../architecture.md)

@@ -29,7 +29,7 @@ Security-sensitive areas include:
 - Any future operation that can delete, overwrite, or import data.
 - Command execution, path traversal, and file serving.
 - Dependency, Debian image, and GitHub Actions supply chain.
-- Optional TrueNAS adapter credentials and remote API handling.
+- Any future remote integration credentials and API handling.
 
 ## Current security boundaries
 

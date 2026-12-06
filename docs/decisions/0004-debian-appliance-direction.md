@@ -10,9 +10,9 @@ adapter; the image remains an inventory-only validation artifact.
 ## Decision
 
 CoreNAS is an all-in-one Debian-based appliance and installer. Debian is the
-product base OS, installer platform, and active engineering baseline. TrueNAS
-Community Edition and its middleware are optional compatibility/migration
-references, never a hard dependency.
+product base OS, installer platform, and active engineering baseline. The
+appliance is self-contained and does not depend on another NAS product or
+vendor middleware.
 
 CoreNAS will eventually own the installer, disk identity/health, OpenZFS/ZFS,
 SMB/NFS, users/permissions, snapshots, upgrades, rollback, recovery,

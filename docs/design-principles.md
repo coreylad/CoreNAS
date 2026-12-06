@@ -34,8 +34,8 @@ secondary line, for example:
 
 > **Photos** · dataset `tank/photos` · 1.2 TB
 
-If a user later opens standard ZFS tools or an optional TrueNAS migration UI,
-the names should match. TrueNAS is not a required CoreNAS runtime.
+If a user later opens standard ZFS tools or migration tooling, the names should
+match. CoreNAS remains the source of truth for its appliance contract.
 
 ## 4. Destructive actions are conversations
 

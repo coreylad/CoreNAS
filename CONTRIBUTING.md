@@ -42,8 +42,8 @@ storage operations.
 - Treat installer plans as non-executable until the installer safety gates,
   audit trail, recovery path, and disposable tests are complete.
 - Do not claim that the inventory-only ISO is the finished product.
-- Keep TrueNAS optional and research-only; do not make its source tree,
-  middleware, ISO, or credentials a normal build dependency.
+- Keep the Debian appliance self-contained; do not add an external appliance
+  or vendor runtime as a normal build dependency.
 - Keep secrets out of the repository and logs.
 
 ## What we look for
@@ -73,7 +73,7 @@ PR; that is normal.
 ## Architecture changes
 
 Open an ADR in `docs/decisions/` when a change affects the gateway runtime or
-API, TrueNAS compatibility policy, authentication/secret storage, installer
+API, platform integration policy, authentication/secret storage, installer
 safety, or anything that can modify user data.
 
 ## Code of conduct and license

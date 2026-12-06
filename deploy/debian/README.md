@@ -75,16 +75,7 @@ release. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks
 the release pre-release, and refuses stable/v1 version strings. ISO binaries
 are workflow artifacts, not tracked repository files.
 
-## TrueNAS boundary
-
-TrueNAS SCALE/CORE and historical builders are optional research,
-compatibility, and migration inputs only. They are not required to build,
-install, or operate Debian CoreNAS. CoreNAS is a source-independent Debian
-project, not a TrueNAS product and not a redistribution of TrueNAS artifacts.
-
 ## Storage milestones
 
 CoreNAS will own storage in stages: inventory and read-only state, then
-OpenZFS/ZFS, SMB/NFS, disk lifecycle, updates, rollback, and recovery. A TrueNAS
-adapter may help compatibility or migration testing, but it is never a hard
-dependency.
+OpenZFS/ZFS, SMB/NFS, disk lifecycle, updates, rollback, and recovery.

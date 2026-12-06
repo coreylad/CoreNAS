@@ -66,7 +66,7 @@ rotation, TLS deployment, and a durable audit trail remain open work.
 
 - No production installer or release claim.
 - No target-disk writes, pool creation, SMB/NFS mutation, or recovery workflow.
-- No TrueNAS runtime dependency; TrueNAS remains research/compatibility input.
+- No external appliance runtime dependency.
 - No generic shell endpoint.
 
 See [docs/roadmap.md](../../docs/roadmap.md) for the gates before feature-complete

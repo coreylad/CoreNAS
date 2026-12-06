@@ -49,12 +49,5 @@ installer, or recovery implementation.
 No image command touches a target disk. A release must include its inputs,
 manifest, checksum, architecture, and the explicit pre-alpha/demo limitation.
 
-## Legacy/reference image notes
-
-[`image/`](image/) records historical TrueNAS metadata and safe verification
-helpers only. TrueNAS SCALE/CORE source, middleware, ISO, and build systems are
-not CoreNAS dependencies. The product is not a TrueNAS product and does not
-redistribute upstream release artifacts.
-
 See the [M72e target profile](../docs/deployment/lenovo-thinkcentre-m72e.md),
 [roadmap](../docs/roadmap.md), and [Debian-native decision](../docs/decisions/0007-debian-native-appliance-direction.md).
