@@ -51,7 +51,8 @@ Status: **in progress**
 
 - Use a disposable Debian build VM, not the Gateway.
 - Produce a UEFI x86_64 live/demo image with the static UI and read-only
-  first-boot hardware discovery.
+  first-boot hardware discovery. The first artifact is now built and boots in
+  isolated QEMU/OVMF through the CoreNAS initramfs.
 - Capture input versions, resource measurements, file manifest, and checksums.
 - Keep the default demo path inventory-only: no partitioning, formatting, pool
   import/creation, or installation.
@@ -206,10 +207,10 @@ low-end hardware and its limits are visible before installation.
 2. **Specify the read-only gateway contract:** add the endpoint/schema,
    capability states, and fixture inventory format for system, network, disks,
    and jobs; do not enable writes.
-3. **Demo ISO proof — first artifact complete:** the repository now contains a
-   UEFI x86_64 inventory-only ISO, checksum, and manifest. It still needs a
-   disposable UEFI VM or spare test machine for actual boot evidence; the
-   current Gateway host cannot perform that test.
+3. **Demo ISO proof — first artifact complete:** the repository contains a
+   UEFI x86_64 inventory-only ISO, checksum, and manifest. It has been booted
+   through GRUB and the CoreNAS initramfs with isolated QEMU/OVMF; hardware and
+   network validation on the M72e remains outstanding.
 
 ## Research-only tracks
 

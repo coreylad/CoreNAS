@@ -112,6 +112,7 @@ cp "$BUILD_DIR/initrd.img" "$BUILD_DIR/iso/boot/initrd.img"
 cat > "$BUILD_DIR/grub.cfg" <<'GRUBCFG'
 set timeout=5
 set default=0
+search --no-floppy --set=root --file /boot/vmlinuz
 
 menuentry 'CoreNAS Debian demo (inventory only)' {
   linux /boot/vmlinuz console=tty0 console=ttyS0,115200n8
