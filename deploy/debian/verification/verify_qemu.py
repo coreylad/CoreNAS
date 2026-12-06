@@ -36,7 +36,8 @@ PROMPTS = [
 COMPLETE = b'CoreNAS installation completed.'
 # Fixed diagnostics only: never copy guest text (which may contain tokens) to errors.
 FATAL_SERIAL = (b'Kernel panic - not syncing', b'Attempted to kill init',
-                b'invalid opcode')
+                b'invalid opcode', b'maximum recursion depth exceeded',
+                b'CoreNAS installed boot configuration not found')
 REFUSAL_SERIAL = (b'Unsafe install target:', b'Nothing was changed.',
                   b'nothing was changed.', b'Install refused; no further writes.')
 FATAL_TAIL = max(map(len, FATAL_SERIAL + REFUSAL_SERIAL)) - 1

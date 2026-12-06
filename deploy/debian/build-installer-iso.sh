@@ -141,8 +141,13 @@ cp "$BUILD_DIR/installer-initrd.img" "$BUILD_DIR/iso/boot/installer-initrd.img"
 mkdir -p "$BUILD_DIR/iso/payload"
 cp "$BUILD_DIR/target-initrd.img" "$BUILD_DIR/iso/payload/target-initrd.img"
 cat > "$BUILD_DIR/installed-grub.cfg" <<'GRUBCFG'
-search --no-floppy --set=root --file /boot/grub/grub.cfg
-configfile ($root)/boot/grub/grub.cfg
+# grub-mkstandalone embeds /boot/grub/grub.cfg on its memdisk. Never
+# search for that same path: it can find itself and recurse indefinitely.
+if search --no-floppy --set=root --file /boot/grub.cfg; then
+  configfile ($root)/boot/grub.cfg
+else
+  echo 'CoreNAS installed boot configuration not found'
+fi
 GRUBCFG
 "$GRUB_STANDALONE" --format=x86_64-efi --directory=/usr/lib/grub/x86_64-efi \
   --modules='part_gpt fat ext2 linux normal search search_fs_file search_fs_uuid configfile efi_gop all_video' \
