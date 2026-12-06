@@ -4,6 +4,57 @@ set -eu
 # Read-only safety helpers are kept before INSTALLER_MAIN for fixture tests.
 safety_is_block() { [ -b "$1" ]; }
 safety_error() { echo "Unsafe install target: $*" >&2; return 1; }
+# lsblk linked with libudev can return empty identity fields without a udev
+# database (mdev does not create one). Read kernel attributes, never /dev names
+# or model strings, as an additional read-only source. Conflicts fail closed.
+safety_metadata() (
+  disk=$1 field=$2
+  value=$(lsblk -dnro "$field" "$disk") || exit 1
+  value=$(printf '%s' "$value" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  case "$field" in
+    SERIAL) attrs="device/serial serial device/vpd_pg80" ;;
+    WWN) attrs="wwid device/wwid" ;;
+    *) exit 1 ;;
+  esac
+  for attr in $attrs; do
+    file=${SAFETY_SYSFS_ROOT:-/sys/class/block}/${disk#/dev/}/$attr
+    [ -r "$file" ] || continue
+    if [ "$attr" = device/vpd_pg80 ]; then
+      # SCSI VPD page 0x80 is the unit serial exported by libata for ATA
+      # disks too. Validate its header and length before decoding ASCII.
+      set -- $(od -An -tu1 -N4 "$file")
+      [ "$#" = 4 ] && [ "$2" = 128 ] && [ "$3" = 0 ] && [ "$4" -gt 0 ] || {
+        safety_error 'invalid VPD serial header'; exit 1;
+      }
+      length=$4
+      candidate=$(dd if="$file" bs=1 skip=4 count="$length" 2>/dev/null) || exit 1
+      [ "${#candidate}" = "$length" ] || { safety_error 'truncated VPD serial'; exit 1; }
+    else
+      candidate=$(cat "$file") || exit 1
+    fi
+    [ "$candidate" = "$(printf '%s' "$candidate" | LC_ALL=C tr -cd ' -~')" ] || {
+      safety_error 'invalid identity characters'; exit 1;
+    }
+    candidate=$(printf '%s' "$candidate" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    [ -n "$candidate" ] || continue
+    # SCSI wwid also exposes t10/naa identifiers. Only compare equivalent
+    # hexadecimal WWNs; unrelated formats are not silently substituted.
+    if [ "$field" = WWN ]; then
+      case "$candidate" in
+        naa.*) candidate=0x${candidate#naa.} ;;
+        eui.*) candidate=0x${candidate#eui.} ;;
+        0x*) ;;
+        *) continue ;;
+      esac
+    fi
+    [ -z "$value" ] || [ "$value" = "$candidate" ] || {
+      safety_error "conflicting $field metadata"; exit 1;
+    }
+    value=$candidate
+  done
+  printf '%s\n' "$value"
+)
+
 safety_identity() (
   disk=$1
   medium=$2
@@ -19,8 +70,8 @@ safety_identity() (
   [ "$(readlink -f "$disk")" = "$disk" ] || { safety_error 'noncanonical device'; exit 1; }
   kind=$(lsblk -dnro TYPE "$disk") || exit 1
   [ "$kind" = disk ] || { safety_error 'not a whole disk'; exit 1; }
-  serial=$(lsblk -dnro SERIAL "$disk") || exit 1
-  wwn=$(lsblk -dnro WWN "$disk") || exit 1
+  serial=$(safety_metadata "$disk" SERIAL) || exit 1
+  wwn=$(safety_metadata "$disk" WWN) || exit 1
   case "$serial$wwn" in
     *[![:space:]]*) ;;
     *) safety_error 'missing stable serial/WWN'; exit 1 ;;
@@ -64,15 +115,10 @@ if [ -x /bin/mdev ]; then
   mdev -s 2>/dev/null || true
 fi
 
-# Kernel modules are insmod'ed in dependency order; failures are tolerated so
-# that a missing optional module never blocks the installer.
-for module in libata libahci ahci ata_piix sd_mod sr_mod cdrom isofs nvme-core nvme_core nvme uas usb-storage usb_storage xhci-hcd xhci_hcd ehci-hcd ehci_hcd ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169; do
-  for file in /lib/modules/"$module".ko /lib/modules/"$module".ko.xz /lib/modules/"$module".ko.zst; do
-    [ -r "$file" ] || continue
-    insmod "$file" 2>/dev/null || true
-  done
-done
-insmod /lib/modules/isofs.ko 2>/dev/null || true
+# The build resolves the kernel modules.dep graph, dependencies first.
+while IFS= read -r module; do
+  [ ! -r "/lib/modules/$module" ] || insmod "/lib/modules/$module" 2>/dev/null || true
+done < /lib/modules/load-order
 
 # Mount the installer medium so the payload (target root, kernel, EFI loader)
 # is read from the ISO instead of being embedded in this initrd. This keeps

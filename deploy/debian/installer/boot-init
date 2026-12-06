@@ -5,9 +5,9 @@ mkdir -p /proc /sys /dev /newroot
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
-for module in libahci ahci sd_mod ext4; do
- [ ! -r /lib/modules/$module.ko ] || insmod /lib/modules/$module.ko 2>/dev/null || true
-done
+while IFS= read -r module; do
+  [ ! -r "/lib/modules/$module" ] || insmod "/lib/modules/$module" 2>/dev/null || true
+done < /lib/modules/load-order
 root_uuid=
 for arg in $(cat /proc/cmdline); do
  case "$arg" in root=UUID=*) root_uuid=${arg#root=UUID=} ;; esac

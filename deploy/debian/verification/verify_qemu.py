@@ -37,7 +37,9 @@ COMPLETE = b'CoreNAS installation completed.'
 # Fixed diagnostics only: never copy guest text (which may contain tokens) to errors.
 FATAL_SERIAL = (b'Kernel panic - not syncing', b'Attempted to kill init',
                 b'invalid opcode')
-FATAL_TAIL = max(map(len, FATAL_SERIAL)) - 1
+REFUSAL_SERIAL = (b'Unsafe install target:', b'Nothing was changed.',
+                  b'nothing was changed.', b'Install refused; no further writes.')
+FATAL_TAIL = max(map(len, FATAL_SERIAL + REFUSAL_SERIAL)) - 1
 
 
 def redact(data):
@@ -76,6 +78,8 @@ class Conversation:
         self.fatal_tail = scan[-FATAL_TAIL:]
         if any(marker in scan for marker in FATAL_SERIAL):
             raise RuntimeError('guest kernel panic or invalid opcode; see redacted serial log')
+        if any(marker in scan for marker in REFUSAL_SERIAL):
+            raise RuntimeError('guest installer refused installation; see redacted serial log')
         self.data = (self.data + chunk)[-131072:]
         match = TOKEN.search(self.data)
         if match and b'\n' in self.data[match.end():]:

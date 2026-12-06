@@ -2,10 +2,13 @@
 from pathlib import Path
 import subprocess
 import unittest
+import tempfile
+import shlex
 
 INIT = Path(__file__).resolve().parents[1] / 'installer/installer-init'
 HELPERS = INIT.read_text().split('# INSTALLER_MAIN', 1)[0]
 MOCKS = r'''
+SAFETY_SYSFS_ROOT=/nonexistent-fixture-sysfs
 safety_is_block() { [ "$BLOCK" = 1 ]; }
 readlink() { printf '%s\n' "$CANON"; }
 lsblk() {
@@ -36,7 +39,8 @@ PARENTS=11:0
 
 class InstallerSafetyTests(unittest.TestCase):
  def gate(self, setup='', target='/dev/sda', action=None):
-  return subprocess.run(['sh', '-c', HELPERS + MOCKS + '\n' + setup + '\n' + (action or f"safety_identity '{target}' /dev/sr0\n")], text=True, capture_output=True)
+  with tempfile.TemporaryDirectory() as root:
+   return subprocess.run(['sh', '-c', HELPERS + MOCKS + '\nSAFETY_SYSFS_ROOT=' + shlex.quote(root) + '\n' + setup + '\n' + (action or f"safety_identity '{target}' /dev/sr0\n")], text=True, capture_output=True)
 
  def test_valid(self):
   r = self.gate()
@@ -91,3 +95,72 @@ class InstallerSafetyTests(unittest.TestCase):
    script = HELPERS + MOCKS + '\ndevice=/dev/sr0\n' + hook + prompts + '\nsafety_partition "$target" "$device" "$identity"\n'
    r = subprocess.run(['sh', '-c', script], input=answers, text=True, capture_output=True)
    self.assertEqual('WOULD_PARTITION' in r.stdout, accepted, r.stdout + r.stderr)
+
+ def test_sysfs_identity_sources(self):
+  for attr, contents, expected in (
+      ('device/serial', b' CORENAS-VERIFY-DISK \n', 'serial=CORENAS-VERIFY-DISK'),
+      ('serial', b'nvme-serial\n', 'serial=nvme-serial'),
+      ('device/vpd_pg80', b'\x00\x80\x00\x08ATA-DISK', 'serial=ATA-DISK'),
+      ('wwid', b'naa.1234\n', 'wwn=0x1234'),
+      ('device/wwid', b'eui.1234\n', 'wwn=0x1234')):
+   with self.subTest(attr=attr), tempfile.TemporaryDirectory() as root:
+    file = Path(root) / 'sda' / attr
+    file.parent.mkdir(parents=True)
+    file.write_bytes(contents)
+    result = self.gate('SERIAL=; WWN=; SAFETY_SYSFS_ROOT=' + shlex.quote(root))
+    self.assertEqual(result.returncode, 0, result.stderr)
+    self.assertIn(expected, result.stdout)
+
+ def test_sysfs_missing_blank_conflicting_malformed_and_drift(self):
+  for content in (b'', b'  \n', b'different', b'bad\x01serial'):
+   with self.subTest(content=content), tempfile.TemporaryDirectory() as root:
+    file = Path(root) / 'sda/device/serial'
+    file.parent.mkdir(parents=True)
+    file.write_bytes(content)
+    setup = 'SAFETY_SYSFS_ROOT=' + shlex.quote(root)
+    if content.strip() == b'':
+     setup += '; SERIAL=; WWN='
+    self.assertNotEqual(self.gate(setup).returncode, 0)
+  with tempfile.TemporaryDirectory() as root:
+   file = Path(root) / 'sda/device/serial'
+   file.parent.mkdir(parents=True)
+   file.write_text('fixture')
+   setup = 'SERIAL=; SAFETY_SYSFS_ROOT=' + shlex.quote(root)
+   action = ('identity=$(safety_identity /dev/sda /dev/sr0) || exit 99\n'
+             'printf changed > ' + shlex.quote(str(file)) +
+             '\nsafety_partition /dev/sda /dev/sr0 "$identity"')
+   result = self.gate(setup, action=action)
+   self.assertNotEqual(result.returncode, 0)
+   self.assertNotIn('WOULD_PARTITION', result.stdout)
+
+ def test_vpd_malformed_and_sysfs_conflicts(self):
+  for data in (b'bad', b'\0\x83\0\x04disk', b'\0\x80\0\x08short',
+               b'\0\x80\0\0', b'\0\x80\0\x04a\0bc'):
+   with tempfile.TemporaryDirectory() as root:
+    file = Path(root) / 'sda/device/vpd_pg80'
+    file.parent.mkdir(parents=True)
+    file.write_bytes(data)
+    result = self.gate('SERIAL=; SAFETY_SYSFS_ROOT=' + shlex.quote(root))
+    self.assertNotEqual(result.returncode, 0)
+  with tempfile.TemporaryDirectory() as root:
+   device = Path(root) / 'sda/device'
+   device.mkdir(parents=True)
+   (device / 'serial').write_text('first')
+   (device.parent / 'serial').write_text('second')
+   result = self.gate('SERIAL=; SAFETY_SYSFS_ROOT=' + shlex.quote(root))
+   self.assertNotEqual(result.returncode, 0)
+   self.assertIn('conflicting SERIAL', result.stderr)
+
+ def test_wwn_conflict_and_drift(self):
+  with tempfile.TemporaryDirectory() as root:
+   file = Path(root) / 'sda/wwid'
+   file.parent.mkdir(parents=True)
+   file.write_text('naa.1234')
+   setup = 'SAFETY_SYSFS_ROOT=' + shlex.quote(root)
+   self.assertNotEqual(self.gate(setup + '; WWN=0x5678').returncode, 0)
+   action = ('identity=$(safety_identity /dev/sda /dev/sr0) || exit 99\n'
+             'printf naa.5678 > ' + shlex.quote(str(file)) +
+             '\nsafety_partition /dev/sda /dev/sr0 "$identity"')
+   result = self.gate(setup, action=action)
+   self.assertNotEqual(result.returncode, 0)
+   self.assertNotIn('WOULD_PARTITION', result.stdout)

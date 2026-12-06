@@ -12,10 +12,9 @@ if [ -x /bin/mdev ]; then
   mdev -s 2>/dev/null || true
 fi
 
-for module in /lib/modules/*.ko; do
-  [ -r "$module" ] || continue
-  insmod "$module" 2>/dev/null || true
-done
+while IFS= read -r module; do
+  [ ! -r "/lib/modules/$module" ] || insmod "/lib/modules/$module" 2>/dev/null || true
+done < /lib/modules/load-order
 
 hostname corenas 2>/dev/null || true
 for path in /sys/class/net/*; do

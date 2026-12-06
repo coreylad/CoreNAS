@@ -25,7 +25,7 @@ GRUB_STANDALONE=$(find_tool "${CORENAS_GRUB_MKSTANDALONE:-}" grub-mkstandalone)
 GRUB_FILE=$(find_tool "${CORENAS_GRUB_FILE:-}" grub-file)
 CPIO=$(find_tool "${CORENAS_CPIO:-}" cpio)
 BUSYBOX=$(find_tool "${CORENAS_BUSYBOX:-}" busybox)
-for tool in sfdisk mkfs.ext4 mount umount lsblk blkid partprobe tar; do
+for tool in sfdisk mkfs.ext4 mount umount lsblk blkid partprobe tar python3; do
   command -v "$tool" >/dev/null || { echo "error: required installer tool unavailable: $tool" >&2; exit 1; }
 done
 
@@ -56,7 +56,7 @@ copy_busybox_tree() {
   local root=$1
   cp -L "$BUSYBOX" "$root/bin/busybox"
   chmod 0755 "$root/bin/busybox"
-  for applet in cat chmod cp cpio date dd df echo grep gzip head hostname ip kill ln ls mkdir mount mv printf ps readlink rm route sed sh sleep sort sync tar touch tr umount uname udhcpc httpd mdev switch_root; do
+  for applet in cat chmod cp cpio date dd df echo grep gzip head hostname ip kill ln ls mkdir mount mv od printf ps readlink rm route sed sh sleep sort sync tar touch tr umount uname udhcpc httpd mdev switch_root; do
     ln -sf /bin/busybox "$root/bin/$applet"
   done
   ln -sf /bin/busybox "$root/sbin/mdev"
@@ -72,22 +72,6 @@ copy_tool() {
   copy_libs "$path" "$root"
 }
 
-copy_module() {
-  local name=$1 root=$2 release=$3 source
-  source=$(find "/lib/modules/$release" -type f -name "$name.ko*" -print -quit 2>/dev/null || true)
-  [[ -n "$source" ]] || return 0
-  if [[ "$source" == *.zst ]] && command -v zstd >/dev/null 2>&1; then
-    mkdir -p "$root/lib/modules"
-    zstd -dc "$source" > "$root/lib/modules/$name.ko"
-  elif [[ "$source" == *.xz ]] && command -v xz >/dev/null 2>&1; then
-    mkdir -p "$root/lib/modules"
-    xz -dc "$source" > "$root/lib/modules/$name.ko"
-  else
-    mkdir -p "$root/lib/modules"
-    cp "$source" "$root/lib/modules/$name.ko"
-  fi
-}
-
 copy_busybox_tree "$BUILD_DIR/installer-root"
 copy_busybox_tree "$BUILD_DIR/target-root"
 for tool in sfdisk mkfs.fat mkfs.ext4 mount umount lsblk blkid partprobe cpio; do copy_tool "$tool" "$BUILD_DIR/installer-root"; done
@@ -98,16 +82,10 @@ copy_libs "$BUSYBOX" "$BUILD_DIR/installer-root"
 copy_libs "$BUSYBOX" "$BUILD_DIR/target-root"
 
 kernel_release=$(basename "$KERNEL" | sed 's/^vmlinuz-//')
-# Base storage/filesystem modules for both installer and target roots.
-for module in ahci libahci sd_mod ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169 phylink mii usb-storage uas xhci-pci xhci-hcd ehci-pci ehci-hcd e1000 virtio_net virtio_pci virtio_blk; do
-  copy_module "$module" "$BUILD_DIR/installer-root" "$kernel_release"
-  copy_module "$module" "$BUILD_DIR/target-root" "$kernel_release"
-done
-# Installer-only extras: mount the ISO medium itself as the payload source
-# (sr_mod/cdrom/ata_piix are built into this kernel; isofs is a module).
-for module in isofs; do
-  copy_module "$module" "$BUILD_DIR/installer-root" "$kernel_release"
-done
+# Resolve the complete dependency graph rather than copying selected leaf modules.
+modules=(ahci libahci sd_mod ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169 phylink mii usb-storage uas xhci-pci xhci-hcd ehci-pci ehci-hcd e1000 virtio_net virtio_pci virtio_blk)
+python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kernel_release" "$BUILD_DIR/installer-root" "${modules[@]}" isofs
+python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kernel_release" "$BUILD_DIR/target-root" "${modules[@]}"
 
 cp "$ROOT_DIR/deploy/debian/installer/installer-init" "$BUILD_DIR/installer-root/init"
 cp "$ROOT_DIR/deploy/debian/installer/runtime-init" "$BUILD_DIR/target-root/sbin/init"

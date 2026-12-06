@@ -26,6 +26,31 @@ class HarnessTests(unittest.TestCase):
         self.assertTrue(c.feed(v.COMPLETE, sent.append))
         self.assertEqual(sent, [p[1] for p in v.PROMPTS])
 
+    def test_refusal_every_split(self):
+        for marker in v.REFUSAL_SERIAL:
+            for split in range(len(marker) + 1):
+                c, sent = v.Conversation(), []
+                with self.assertRaisesRegex(RuntimeError, 'installer refused'):
+                    c.feed(marker[:split], sent.append)
+                    c.feed(marker[split:] + v.PROMPTS[0][0] + v.COMPLETE, sent.append)
+                self.assertEqual(sent, [])
+
+    def test_refusal_before_truncation_and_process_cleanup(self):
+        with self.assertRaisesRegex(RuntimeError, 'installer refused'):
+            v.Conversation().feed(v.REFUSAL_SERIAL[0] + b'x' * 140000, lambda _: None)
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'serial'
+            script = ("import time; print('Unsafe install target: missing stable serial/WWN',"
+                      "flush=True); time.sleep(60)")
+            with self.assertRaisesRegex(RuntimeError, 'installer refused'):
+                with v.VM([sys.executable, '-u', '-c', script], log) as vm:
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        vm.pump(True)
+                    self.fail('installer refusal did not fail fast')
+            self.assertIsNotNone(vm.process.poll())
+            self.assertIn(b'Unsafe install target:', log.read_bytes())
+
     def test_missing_identity(self):
         c = v.Conversation()
         c.feed(v.PROMPTS[0][0], lambda _: None)
