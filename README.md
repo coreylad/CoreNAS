@@ -6,40 +6,35 @@
 
 **A calmer NAS.**
 
-An independent, low-end-first NAS project with a human-first web UI and a
-planned TrueNAS-derived appliance.
+An independent, low-end-first Debian NAS appliance project with a human-first
+web UI and a safety-first installer roadmap.
 
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-f59e0b)](#status)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0f766e)](LICENSE)
 
 </div>
 
-> CoreNAS is an independent project. It is not affiliated with, endorsed by,
+> CoreNAS is independent software. It is not affiliated with, endorsed by,
 > sponsored by, or supported by iXsystems, TrueNAS, or HexOS.
 
 ## What CoreNAS is
 
-CoreNAS aims to become a complete NAS appliance for older x86_64 mini servers
-and low-end hardware. The current direction is to maintain a separately
-branded and independently maintained fork derived from a historical public
-TrueNAS SCALE build baseline where technically viable.
+CoreNAS is intended to become a complete, all-in-one **Debian-based NAS
+appliance** for older x86_64 mini servers and low-end hardware. CoreNAS owns
+the product contract: boot and installer safety, disk discovery, storage
+lifecycle, OpenZFS/ZFS integration, SMB/NFS, upgrades, recovery, and the
+gateway/UI. These capabilities are staged; the current repository is not a
+production NAS.
 
-The current baseline is:
+TrueNAS SCALE and CORE, their public source repositories, middleware, build
+systems, and release artifacts are optional research, compatibility, migration,
+and interoperability inputs only. They are not CoreNAS's base OS, installer
+dependency, or active product baseline. CoreNAS does not redistribute TrueNAS
+ISOs or present upstream components as CoreNAS.
 
-- `truenas/scale-build` tag `TS-25.10.8`
-- commit `453acc8fddacf20c82a509a0177730e9479d49af`
-- TrueNAS SCALE Community Edition 25.10.8 source/artifact family
-
-This baseline is a starting point for engineering investigation, not a claim
-of current TrueNAS support or a production-ready CoreNAS release. The public
-builder says its build system moved to internal infrastructure, so CoreNAS must
-reconstruct, pin, test, and maintain its own build inputs and release process.
-
-CoreNAS does **not** redistribute the official TrueNAS ISO. Upstream components
-retain their own licenses, copyrights, trademarks, and attribution
-requirements. Any fork or bundled component requires a component-by-component
-license, attribution, redistribution, and branding review. Nothing here is a
-legal conclusion.
+Upstream components retain their own licenses, copyrights, trademarks, and
+attribution requirements. Any reuse or bundled component requires component
+review and appropriate notices. Nothing here is a legal conclusion.
 
 ## Low-end-first target
 
@@ -54,21 +49,20 @@ prioritizes:
 
 VMs, transcoding, and app workloads are not enabled by default. Systems with
 4–8 GiB RAM or unsuitable disk connectivity remain constrained lab or
-UI/gateway targets until the storage profile is proven.
+UI/gateway targets until a lighter storage profile is proven.
 
 ## Current status
 
 **Pre-alpha / design and foundation phase.** The repository currently contains:
 
 - a working React + Vite UI prototype using mock data;
-- architecture, fork-baseline, hardware, and safety documentation;
-- a gateway/API contract and placeholder, not a production backend;
-- a Debian live/demo scaffold for UEFI x86_64 hardware inventory; and
-- a manual, capacity-gated workflow for verifying the pinned historical fork
-  baseline without running a package or ISO build.
+- a Debian live/demo installer scaffold for UEFI x86_64 hardware inventory;
+- a gateway/API placeholder, not a production backend;
+- architecture, hardware, ownership, and destructive-action safety documents; and
+- research-only TrueNAS metadata and manual verification workflows.
 
-Do not install this on a system with data you care about. No current command is
-a production installer, storage backend, or safe pool-creation workflow.
+Do not install this on a system with data you care about. No current command is a
+production installer, storage backend, or safe pool-creation workflow.
 
 ## UI prototype
 
@@ -78,29 +72,22 @@ npm install
 npm run dev
 ```
 
-Open the printed local URL. The prototype includes:
+The prototype uses mock system, storage, apps, people, network, and activity
+data. It does not touch disks or a real pool.
 
-- an overview with mock system health, storage, apps, and activity;
-- storage, apps, people, network, and settings screens;
-- mock create-pool and install-app flows; and
-- light and dark themes.
+## Debian appliance roadmap
 
-The prototype is intentionally dependency-light: React, Vite, TypeScript, and
-plain CSS. It does not touch disks or a real pool.
+1. Make the Debian live/demo image reproducible and bootable in disposable UEFI
+   x86_64 environments.
+2. Add read-only first-boot hardware and disk discovery plus the CoreNAS gateway.
+3. Define and test the installer boundary: stable disk identity, backup warning,
+   target selection, explicit destructive confirmation, and recovery export.
+4. Implement storage ownership in stages: OpenZFS/ZFS, SMB/NFS, disk lifecycle,
+   upgrades, rollback, and recovery.
+5. Validate the M72e and other low-end hardware before any production claim.
 
-## Safe fork and installer roadmap
-
-1. Reproduce the pinned `TS-25.10.8` baseline in a disposable Debian build VM.
-2. Boot the unmodified baseline in a disposable UEFI x86_64 VM.
-3. Add CoreNAS UI/gateway integration and read-only hardware discovery.
-4. Test the M72e and other low-end hardware without enabling destructive paths.
-5. Build and verify storage, SMB/NFS, upgrades, recovery, and rollback before
-   calling anything a NAS release.
-
-The Debian live scaffold remains a useful fallback, recovery, and UI/hardware
-prototype while the TrueNAS-derived fork is being reconstructed. See
-[docs/roadmap.md](docs/roadmap.md) and
-[docs/decisions/0005-truenas-derived-fork-baseline.md](docs/decisions/0005-truenas-derived-fork-baseline.md).
+See [docs/roadmap.md](docs/roadmap.md) and
+[docs/decisions/0007-debian-native-appliance-direction.md](docs/decisions/0007-debian-native-appliance-direction.md).
 
 ## Repository layout
 
@@ -108,7 +95,8 @@ prototype while the TrueNAS-derived fork is being reconstructed. See
 .
 ├── apps/web/              # React + Vite UI prototype
 ├── services/gateway/      # gateway/API placeholder
-├── deploy/debian/         # safe live/demo and fork-build scaffolding
+├── deploy/debian/         # Debian live/demo and installer scaffolding
+├── deploy/image/          # legacy/reference image notes and guards
 ├── docs/                  # architecture, decisions, roadmap, and hardware notes
 ├── assets/                # brand assets
 ├── CONTRIBUTING.md
@@ -132,14 +120,9 @@ prototype while the TrueNAS-derived fork is being reconstructed. See
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Useful areas include:
-
-- reproducible TrueNAS-derived build and source maintenance;
-- low-end hardware and UEFI compatibility testing;
-- storage safety, recovery, and upgrade testing;
-- gateway/API contracts and typed integrations;
-- UX and accessibility; and
-- installer and plain-language documentation.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Useful areas include Debian
+image/installer work, low-end UEFI hardware testing, storage safety and
+recovery, gateway/API contracts, UX, and accessibility.
 
 ## Security
 
@@ -148,8 +131,5 @@ Please do not open public issues for security problems. See [SECURITY.md](SECURI
 ## License
 
 CoreNAS code in this repository is licensed under the **GNU Affero General
-Public License v3.0**. See [LICENSE](LICENSE).
-
-Upstream TrueNAS and other bundled or referenced components retain their own
-licenses and trademarks. CoreNAS does not redistribute the official TrueNAS
-ISO or claim ownership of upstream components.
+Public License v3.0**. See [LICENSE](LICENSE). Referenced or bundled components
+retain their own licenses and trademarks.

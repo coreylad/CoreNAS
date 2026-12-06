@@ -1,4 +1,4 @@
-name: TrueNAS CORE candidate baseline (manual)
+name: TrueNAS CORE candidate baseline (research only; manual)
 
 on:
   workflow_dispatch:

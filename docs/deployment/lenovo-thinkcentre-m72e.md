@@ -77,7 +77,10 @@ a lab/read-only deployment rather than promise an install image or pool layout.
 
 ## Scaffold assumptions
 
-The current scaffold assumes a future appliance based on TrueNAS Community
+The current scaffold assumes a future Debian-native CoreNAS appliance;
+TrueNAS references are optional compatibility inputs, not the base platform.
+
+The current hardware profile was originally compared against TrueNAS Community
 Edition, with a small server-side gateway, a static React build, systemd, and
 LAN access through a reverse proxy. It does **not** yet provide an installer,
 gateway implementation, image build, hardware discovery, or recovery tooling.

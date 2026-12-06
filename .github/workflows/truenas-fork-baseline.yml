@@ -1,4 +1,4 @@
-name: TrueNAS fork baseline (manual)
+name: TrueNAS fork baseline (research only; manual)
 
 on:
   workflow_dispatch:

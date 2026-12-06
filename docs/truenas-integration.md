@@ -1,6 +1,8 @@
-# TrueNAS integration notes
+# Optional TrueNAS compatibility notes
 
-CoreNAS is a UI and gateway layer over TrueNAS Community Edition. This document records what we know and what we still need to verify against a live system.
+CoreNAS is a Debian-native appliance. This document records an optional API,
+compatibility, and migration adapter; TrueNAS is not a CoreNAS runtime or
+installer dependency.
 
 ## API surfaces
 

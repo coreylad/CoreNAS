@@ -44,7 +44,8 @@ The current non-destructive build scaffold is in [`image/`](image/). Run
 It does not produce an ISO yet and never touches block devices. The recommended
 architecture is documented in
 [`docs/decisions/0002-installer-architecture.md`](../docs/decisions/0002-installer-architecture.md):
-use stock TrueNAS Community Edition as the storage base and add CoreNAS only
+use the Debian-native CoreNAS appliance as the storage base; keep TrueNAS
+as an optional compatibility and migration reference
 after the gateway exists.
 
 The eventual reproducible image should include:

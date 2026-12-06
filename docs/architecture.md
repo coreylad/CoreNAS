@@ -2,43 +2,40 @@
 
 ## Goals
 
-CoreNAS should feel like a product, not a control panel. Architecturally that means a clean separation between:
+CoreNAS is a Debian-native all-in-one NAS appliance, not a control panel for
+another product. The architecture separates:
 
-1. **The TrueNAS-derived appliance** — boot, installer, ZFS/middleware, services, hardware discovery, and recovery.
-2. **The CoreNAS integration layer** — a low-footprint gateway, first-boot experience, and maintained product policy.
-3. **The CoreNAS web UI** — a focused React application served from the appliance.
+1. **Debian appliance base** — boot, installer, services, updates, recovery, and
+   the system boundary.
+2. **CoreNAS storage and safety services** — disk discovery, OpenZFS/ZFS,
+   SMB/NFS, lifecycle policy, jobs, and destructive-action controls.
+3. **CoreNAS gateway and web UI** — a small local API and focused React
+   application.
 
-The gateway is the only component that talks to storage backends or optional TrueNAS adapters. The browser never receives an upstream credential.
+TrueNAS components and APIs may be used as optional compatibility or migration
+references, but no CoreNAS boot or installer depends on them.
 
 ## Low-end-first product constraint
 
-CoreNAS is an all-in-one TrueNAS-derived appliance targeting low-end x86_64 hardware and mini servers first. The Lenovo
-ThinkCentre M72e is the reference target, not an exceptional edge case. Every
-architecture and UX decision must preserve a low CPU/RAM footprint and remain
-useful without ECC memory, NVMe, hardware RAID, or extra drive bays. Wired
-Ethernet and an SSD boot device are the baseline; Wi-Fi, NVMe, ECC, RAID, and
-multiple internal bays must never be assumed.
+CoreNAS targets low-end x86_64 mini servers first. The Lenovo ThinkCentre M72e
+is the reference target. Every decision must preserve low CPU/RAM use and avoid
+assuming ECC, NVMe, hardware RAID, or extra bays. Wired Ethernet and SSD boot
+are the baseline.
 
 | Profile | Hardware envelope | Supported ambition |
 | --- | --- | --- |
-| Storage-backed | Old x86_64 with UEFI, 8 GiB RAM practical minimum, SSD boot, wired Ethernet, and enough directly attached disks for the chosen layout | Maintained TrueNAS-derived appliance where CPU, firmware, controllers, and disks are supported; read-only first |
-| Preferred mini-server | x86_64/UEFI, 12–16 GiB RAM, SSD boot, wired Ethernet, direct disk access | Storage-backed CoreNAS with conservative gateway/UI services; no default VMs, transcoding, or app workloads |
-| Constrained lab | 4–8 GiB RAM and limited or unsuitable storage connectivity | UI/gateway-only or read-only lab mode until a lighter backend exists; not a production storage appliance |
+| Storage-backed | Old UEFI x86_64, 8 GiB RAM practical minimum, SSD boot, wired Ethernet, directly attached disks | Debian CoreNAS storage profile after hardware and safety validation |
+| Preferred mini-server | UEFI x86_64, 12–16 GiB RAM, SSD boot, wired Ethernet | Full storage-backed appliance with conservative services |
+| Constrained lab | 4–8 GiB RAM or unsuitable disk connectivity | UI/gateway-only or read-only demo; not a production storage appliance |
 
-The 8 GiB threshold is a practical storage-backed floor, not a promise that
-every old system can run TrueNAS. Hardware support and disk topology still
-need verification. Systems below that floor should not be presented as
-production NAS targets. A future lightweight backend may serve constrained
-mini servers, but CoreNAS must not overpromise stock TrueNAS on hardware it
-cannot safely support.
-
-The product direction and staged ownership boundary are recorded in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
+The thresholds are practical targets, not compatibility promises. VMs,
+transcoding, and app workloads are disabled by default.
 
 ## System context
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│                TrueNAS-derived CoreNAS appliance              │
+│                    Debian CoreNAS appliance                 │
 │                                                              │
 │  ┌──────────────┐      ┌──────────────────┐                  │
 │  │  CoreNAS Web │─────▶│  CoreNAS Gateway │                  │
@@ -46,75 +43,72 @@ The product direction and staged ownership boundary are recorded in [decision 00
 │  └──────────────┘      └────────┬─────────┘                  │
 │                                 │                             │
 │                        ┌────────▼─────────┐                  │
-│                        │ Storage backend  │                  │
-│                        │ OpenZFS, SMB/NFS, │                  │
-│                        │ SMB/NFS, network │                  │
-│                        └──────────────────┘                  │
-│                                 │ optional adapter            │
-│                        ┌────────▼─────────┐                  │
-│                        │ Separate TrueNAS │                  │
-│                        │ API integration  │                  │
-│                        └──────────────────┘                  │
+│                        │ CoreNAS services │                  │
+│                        │ ZFS, SMB/NFS,     │                  │
+│                        │ disks, updates,   │                  │
+│                        │ recovery          │                  │
+│                        └───────────────────┘                  │
 └──────────────────────────────────────────────────────────────┘
+             optional TrueNAS adapter / migration tooling
 ```
 
 ## Components
 
-### `apps/web`
+### Debian base and installer
 
-- React 19 + Vite + TypeScript.
-- Plain CSS with design tokens; no component framework lock-in.
-- Routes (future): `/`, `/storage`, `/apps`, `/people`, `/network`, `/settings`.
-- Current prototype uses `src/data/mock.ts`; the mock module is the seam for the gateway client.
-- Accessibility: semantic landmarks, visible focus, keyboard-operable dialogs, reduced-motion support.
+The Debian image must boot UEFI x86_64, support a read-only demo mode, and
+provide a reproducible build path. The eventual installer is a separate
+capability: it must discover stable disk identity, show a backup warning,
+require target selection and explicit destructive confirmation, create an
+auditable plan, and provide recovery/configuration export.
 
-### `services/gateway`
+### apps/web
+
+React + Vite + TypeScript UI. The current prototype uses mock data and is the
+seam for the typed gateway client. It does not touch disks or a real pool.
+
+### services/gateway
 
 Planned responsibilities:
 
-- Authenticate the browser session (local session cookie or bearer token).
-- Hold backend or optional TrueNAS adapter credentials server-side.
-- Expose a small, stable, typed API (`/api/v1/...`).
-- Translate TrueNAS job events into a normalized job stream (`queued`, `running`, `success`, `failed`) with progress and logs.
-- Enforce policy: read-only mode, confirmation tokens for destructive operations, audit logging.
-- Serve the built web app in production.
+- authenticate browser sessions;
+- expose a small stable typed API;
+- orchestrate typed storage and system jobs;
+- enforce read-only mode and confirmation tokens;
+- audit mutations; and
+- serve the built web app.
 
-Suggested stack: TypeScript + Fastify (or Go if the image footprint matters more). The contract should be independent of the implementation.
+The gateway never exposes a generic shell or raw disk operation.
 
-### TrueNAS-derived storage platform
+### CoreNAS storage services
 
-- The maintained fork owns the appliance contract for OpenZFS/ZFS, SMB/NFS, disk lifecycle, upgrades, and recovery, while preserving upstream middleware boundaries.
-- The first milestone is read-only hardware discovery; production storage changes remain gated by disposable tests.
-- CoreNAS uses the TrueNAS middleware APIs and package boundaries rather than reading or writing its internal database directly.
-- The Debian live scaffold remains an optional fallback/prototype, not the final storage platform.
-- Upstream compatibility is explicit: each CoreNAS release declares its TrueNAS-derived source and supported hardware versions.
+CoreNAS will own these boundaries in stages:
 
-## API contract sketch
+- disk discovery, identity, health, and topology;
+- OpenZFS/ZFS integration and pool/dataset/snapshot policy;
+- SMB/NFS shares and permissions;
+- upgrades, rollback, recovery, and configuration export;
+- low-end resource policy and hardware compatibility.
 
-```text
-GET  /api/v1/system                 -> hostname, version, uptime, health
-GET  /api/v1/system/metrics         -> cpu, memory, temperature, network
-GET  /api/v1/pools                  -> pool summaries
-GET  /api/v1/pools/:id/datasets     -> dataset tree
-POST /api/v1/pools/:id/datasets     -> create dataset (confirmation token)
-GET  /api/v1/apps                   -> installed apps
-GET  /api/v1/apps/catalog           -> available apps
-POST /api/v1/apps                   -> install app (job)
-GET  /api/v1/jobs/:id               -> normalized job status
-GET  /api/v1/users                  -> local users
-GET  /api/v1/network/interfaces     -> interfaces and addresses
-GET  /api/v1/events                 -> server-sent events for UI updates
-```
+Each service begins read-only and is tested in disposable VMs and on spare
+hardware before writes are enabled.
 
-Every mutating endpoint returns `202 Accepted` with a job ID, or `409` with a human-readable conflict. The UI never assumes a mutation completed synchronously.
+### Optional TrueNAS compatibility layer
+
+A separate adapter may read TrueNAS APIs or assist migration from TrueNAS
+systems. It is not required to boot, install, or operate the Debian appliance.
+TrueNAS build repositories and historical manifests remain research evidence only.
 
 ## Safety model
 
-- **Read-only first.** Phase 1 connects to live systems without write scopes.
-- **Confirmation tokens.** Destructive endpoints require a short-lived token issued by a `POST .../confirm` call after the UI explains the impact.
-- **No raw shell.** The gateway does not expose a generic command runner. Narrow, typed operations only.
-- **Audit trail.** Every mutation records actor, action, target, timestamp, and job ID.
-- **Recovery docs.** Pool deletion, encryption, and disk replacement have dedicated runbooks.
+- **Read-only first.** Hardware and pool state are inspected before writes.
+- **Stable identity.** Disk model, serial, size, transport, and health are shown.
+- **Explicit destruction.** Backup acknowledgment, target selection, and a
+  second confirmation are mandatory before partitioning or formatting.
+- **No raw shell.** Only narrow typed operations are exposed.
+- **Audit trail.** Mutations record actor, action, target, time, and job ID.
+- **Recovery.** Encryption, pool deletion, disk replacement, upgrade, and
+  rollback each require documented recovery paths.
 
 ## Deployment
 
@@ -126,17 +120,15 @@ npm install
 npm run dev
 ```
 
-Production (planned):
-
-- Gateway serves `apps/web/dist` as static assets.
-- systemd unit for the gateway.
-- Reverse proxy terminates TLS; gateway binds to loopback.
-- Any backend credential is stored in a root-owned file with mode `0600`; the browser never receives it.
+Production is planned around a Debian system service, a loopback-bound gateway,
+and a local static web bundle. Backend credentials, if any, remain root-owned
+and never reach the browser.
 
 ## Open questions
 
-- Should the gateway be TypeScript for contributor accessibility, or Go for a single static binary?
-- How much of the first-boot flow can be handled before a storage backend is available?
-- Which lightweight storage backend can meet the low-end hardware tiers safely?
-- How do we represent zvols and snapshots without confusing new users?
-- What is the upgrade story when upstream TrueNAS changes its API?
+- Should the gateway be TypeScript or Go for the target footprint?
+- Which OpenZFS/ZFS packaging and kernel support can be maintained on Debian?
+- How should SMB/NFS identity and permissions map to the UI?
+- What upgrade and rollback mechanism works on old SSD boot devices?
+- Which TrueNAS migration/API capabilities are useful without becoming runtime
+  dependencies?
