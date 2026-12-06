@@ -150,15 +150,15 @@ export function createGateway({
           mode: 'pre-alpha-read-only',
           version: '0.1.0-prealpha',
           identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null },
-          checks: { gateway: 'ok', diskHealth: 'read-only-contract' },
+          checks: { gateway: 'ok', firmwareMode: systemStatus.firmwareMode ?? 'unknown', diskHealth: 'read-only-contract' },
         });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/identity') {
         const systemStatus = await system();
-        return json(res, 200, { identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null }, architecture: systemStatus.architecture ?? null, platform: systemStatus.platform ?? null });
+        return json(res, 200, { identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null }, architecture: systemStatus.architecture ?? null, platform: systemStatus.platform ?? null, firmwareMode: systemStatus.firmwareMode ?? 'unknown', firmwareEvidence: systemStatus.firmwareEvidence ?? { mode: 'unknown', source: 'not-provided', readOnly: true } });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/capabilities') {
-        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', identity: 'stable-host-identity', diskHealth: 'lsblk-state-only', smartProbing: 'disabled', storage: 'read-only', installer: 'plan-only', jobs: 'none', destructiveOperations: false });
+        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', identity: 'stable-host-identity', firmwareMode: 'boot-evidence-only', diskIdentity: 'lsblk-read-only', diskHealth: 'lsblk-state-only', smartProbing: 'disabled', storage: 'read-only', installer: 'plan-only', jobs: 'none', destructiveOperations: false });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/session') return json(res, 200, { authenticated: true });
       if (req.method === 'GET' && url.pathname === '/api/v1/system') return json(res, 200, await system());

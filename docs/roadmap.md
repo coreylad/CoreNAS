@@ -128,7 +128,11 @@ documented local API without exposing credentials or disk mutation.
 - [x] Wire live backend status into the Storage view.
 - [x] Add health, stable host identity, and fixture-backed disk health fields;
       SMART probing remains explicitly disabled.
-- [ ] Add firmware mode and richer stable disk identity reporting.
+- [x] Add read-only UEFI/legacy/unknown firmware evidence and richer disk
+      identity fields: path, model, serial, WWN, transport, size, and partition
+      relationship, with unknown values explicit.
+- [ ] Enumerate operator-provided /dev/disk/by-id paths and add firmware-mode
+      support-matrix evidence.
 - [ ] Define Debian package/service boundaries and disable VMs, transcoding,
       and apps by default.
 - [ ] Define standard migration/import formats without adding an external
@@ -137,9 +141,9 @@ documented local API without exposing credentials or disk mutation.
 **Dependencies:** Now 2 and Now 3; the current gateway slice is not sufficient
 for production installation or storage management.
 
-**Proof/tests:** nine gateway/fixture tests; disposable fixture harness;
-health/identity contract assertions; M72e inventory capture remains pending;
-migration tests use documented local fixtures only.
+**Proof/tests:** ten gateway/fixture tests; disposable fixture harness;
+health/identity/firmware and disk-identity assertions; M72e inventory capture
+remains pending; migration tests use documented local fixtures only.
 
 **Exit:** a lab user can inspect a Debian CoreNAS system and its disks without
 any write-capable endpoint enabled.

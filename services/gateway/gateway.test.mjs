@@ -7,7 +7,7 @@ import { loadConfig, tokenMatches } from './config.mjs';
 
 async function withServer(fn) {
   const server = createGateway({
-    system: async () => ({ hostname: 'fixture', architecture: 'x86_64' }),
+    system: async () => ({ hostname: 'fixture', architecture: 'x86_64', firmwareMode: 'uefi', firmwareEvidence: { mode: 'uefi', readOnly: true }, identity: { hostname: 'fixture', machineId: 'fixture-machine' } }),
     network: async () => [{ name: 'enp2s0', address: '192.0.2.10', family: 'IPv4' }],
     disks: async () => [{ id: '/dev/sdb', name: 'sdb', sizeBytes: 3000000000000, type: 'disk', serial: 'fixture-serial', health: { status: 'online', source: 'fixture', readOnly: true } }],
     apiToken: 'test-token',
@@ -52,13 +52,17 @@ test('health and read-only inventory endpoints are available', async () => {
     assert.equal(healthBody.checks.diskHealth, 'read-only-contract');
 
     const identity = await fetch(base + '/api/v1/identity', { headers: { authorization: 'Bearer test-token' } });
-    assert.equal((await identity.json()).identity.hostname, 'fixture');
+    const identityBody = await identity.json();
+    assert.equal(identityBody.identity.hostname, 'fixture');
+    assert.equal(identityBody.firmwareMode, 'uefi');
 
     const headers = { authorization: 'Bearer test-token' };
     const capabilities = await fetch(base + '/api/v1/capabilities', { headers });
     const capabilityBody = await capabilities.json();
     assert.equal(capabilityBody.destructiveOperations, false);
     assert.equal(capabilityBody.smartProbing, 'disabled');
+    assert.equal(capabilityBody.firmwareMode, 'boot-evidence-only');
+    assert.equal(capabilityBody.diskIdentity, 'lsblk-read-only');
 
     const disks = await fetch(base + '/api/v1/disks', { headers });
     const diskBody = await disks.json();
