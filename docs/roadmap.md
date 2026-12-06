@@ -19,9 +19,20 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 **Exit:** a contributor can clone, install, and see the prototype in under five minutes.
 
+## Architecture gate
+
+- [ ] Choose the storage ownership boundary: TrueNAS API integration first; do
+      not treat Debian packaging of TrueNAS middleware as a standalone Debian
+      appliance contract.
+- [ ] Define a constrained 4–8 GiB UI/gateway-only mode and research a future
+      lightweight storage backend separately.
+
+See [decision 0003](decisions/0003-debian-and-truenas-middleware.md) for the
+Debian/CoreNAS versus TrueNAS middleware spike and ownership comparison.
+
 ## Phase 1 — Read-only live connection
 
-- [ ] Gateway boots on a supported low-end TrueNAS host and authenticates with a scoped API key.
+- [ ] Gateway boots against a supported low-end TrueNAS host and authenticates with a scoped API key.
 - [ ] Dashboard reads hostname, version, uptime, CPU, memory, pools, datasets, apps.
 - [ ] Pool and dataset detail screens use real data.
 - [ ] Connection errors are actionable, not generic.
@@ -52,7 +63,7 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Phase 4 — CoreNAS image
 
-- [ ] Reproducible low-end integration image/staging build from a pinned TrueNAS Community Edition artifact where hardware supports it.
+- [ ] Reproducible low-end post-install/integration staging build from a pinned TrueNAS Community Edition artifact where hardware supports it.
 - [ ] First milestone targets UEFI x86_64, remains read-only and non-destructive, and requires explicit disk identity/confirmation.
 - [ ] Define a constrained lab mode and evaluate a lightweight backend for 4–8 GiB systems.
 - [ ] CoreNAS gateway and web UI as the default experience.
