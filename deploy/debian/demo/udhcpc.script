@@ -1,0 +1,10 @@
+#!/bin/sh
+case "$1" in
+  deconfig)
+    ifconfig "$interface" 0.0.0.0 2>/dev/null || true
+    ;;
+  bound|renew)
+    ifconfig "$interface" "$ip" netmask "$subnet" up 2>/dev/null || true
+    [ -n "${router:-}" ] && route add default gw "$router" dev "$interface" 2>/dev/null || true
+    ;;
+esac

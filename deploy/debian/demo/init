@@ -1,0 +1,56 @@
+#!/bin/sh
+set -u
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /proc /sys /dev /run /tmp /opt/corenas/web
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+
+echo
+echo 'CoreNAS Debian demo image'
+echo 'Inventory-only test build: no partition, format, pool, or disk writes.'
+echo
+
+if [ -x /bin/mdev ]; then
+  echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null || true
+  mdev -s 2>/dev/null || true
+fi
+for module in /lib/modules/*.ko; do
+  [ -r "$module" ] || continue
+  insmod "$module" 2>/dev/null || true
+done
+
+mkdir -p /run/corenas
+{
+  echo 'CoreNAS inventory-only demo'
+  echo "architecture=$(uname -m)"
+  echo "hostname=$(hostname 2>/dev/null || echo corenas-demo)"
+  echo "kernel=$(uname -r)"
+  echo "memory=$(grep '^MemTotal:' /proc/meminfo 2>/dev/null || echo unknown)"
+  echo
+  echo '[block devices]'
+  cat /proc/partitions 2>/dev/null || echo unavailable
+  echo
+  echo '[network]'
+  ip address show 2>/dev/null || ifconfig -a 2>/dev/null || echo unavailable
+  echo
+  echo 'write_policy=inventory-only'
+} > /run/corenas/inventory.txt
+cp /run/corenas/inventory.txt /opt/corenas/web/inventory.txt
+
+for path in /sys/class/net/*; do
+  iface=${path##*/}
+  [ "$iface" = lo ] && continue
+  ifconfig "$iface" up 2>/dev/null || true
+  udhcpc -b -n -q -t 3 -i "$iface" -s /usr/share/udhcpc.script 2>/dev/null || true
+done
+
+echo 'Starting read-only CoreNAS web demo on port 8080.'
+httpd -f -p 8080 -h /opt/corenas/web &
+echo 'Open http://<demo-ip>:8080/ from a device on the same network.'
+echo 'Inventory is also available at http://<demo-ip>:8080/inventory.txt'
+
+while :; do
+  sleep 3600
+done

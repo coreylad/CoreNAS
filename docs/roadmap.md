@@ -47,7 +47,7 @@ baseline.
 
 ### Now 2: Reproducible Debian live/demo artifact
 
-Status: **not started**
+Status: **in progress**
 
 - Use a disposable Debian build VM, not the Gateway.
 - Produce a UEFI x86_64 live/demo image with the static UI and read-only
@@ -206,10 +206,10 @@ low-end hardware and its limits are visible before installation.
 2. **Specify the read-only gateway contract:** add the endpoint/schema,
    capability states, and fixture inventory format for system, network, disks,
    and jobs; do not enable writes.
-3. **Build the disposable Debian demo proof:** provision an isolated Debian VM,
-   run the existing staging/build path, boot the resulting UEFI demo image,
-   and capture the manifest, resource measurements, and no-disk-mutation
-   evidence.
+3. **Demo ISO proof — first artifact complete:** the repository now contains a
+   UEFI x86_64 inventory-only ISO, checksum, and manifest. It still needs a
+   disposable UEFI VM or spare test machine for actual boot evidence; the
+   current Gateway host cannot perform that test.
 
 ## Research-only tracks
 

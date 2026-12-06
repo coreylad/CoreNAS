@@ -12,9 +12,9 @@ Usage: $0 [--check|--stage|--build]
 
   --check  validate the UEFI x86_64 Debian scaffold and dependencies
   --stage  copy the existing web build and live overlay into a local stage
-  --build  run live-build explicitly (requires lb and xorriso)
+  --build  build the UEFI x86_64 inventory-only test ISO
 
-All output is confined to deploy/debian/build. No mode touches block devices.
+Build output is confined to deploy/debian/build and deploy/debian/release. No mode touches block devices.
 USAGE
 }
 
@@ -39,10 +39,10 @@ done
 
 if [[ "$MODE" == check ]]; then
   printf '%s\n' 'ok: UEFI x86_64 target contract'
-  if command -v lb >/dev/null 2>&1 && command -v xorriso >/dev/null 2>&1; then
-    echo 'ok: live-build and xorriso available'
+  if command -v xorriso >/dev/null 2>&1 && command -v mkfs.fat >/dev/null 2>&1 && command -v mcopy >/dev/null 2>&1 && command -v grub-mkstandalone >/dev/null 2>&1 && command -v grub-file >/dev/null 2>&1 && command -v cpio >/dev/null 2>&1 && command -v busybox >/dev/null 2>&1; then
+    echo 'ok: demo ISO toolchain available'
   else
-    echo 'note: live-build/xorriso unavailable; --build is blocked'
+    echo 'note: demo ISO toolchain unavailable; --build requires xorriso, FAT tools, GRUB EFI tools, cpio, and busybox'
   fi
   echo 'ok: no block-device operations performed'
   exit 0
@@ -65,17 +65,4 @@ if [[ "$MODE" == stage ]]; then
   exit 0
 fi
 
-command -v lb >/dev/null 2>&1 || { echo 'error: live-build (lb) is required for --build' >&2; exit 1; }
-command -v xorriso >/dev/null 2>&1 || { echo 'error: xorriso is required for --build' >&2; exit 1; }
-WORK_DIR="$BUILD_DIR/live-build"
-rm -rf "$WORK_DIR"
-mkdir -p "$WORK_DIR"
-cp -a "$ROOT_DIR/deploy/debian/config" "$WORK_DIR/"
-cp -a "$STAGE_DIR/." "$WORK_DIR/config/includes.chroot/"
-(
-  cd "$WORK_DIR"
-  lb config --architecture amd64 --distribution stable --binary-images iso-hybrid \
-    --bootappend-live 'boot=live components quiet'
-  lb build
-)
-echo "ok: live image build completed under $WORK_DIR"
+exec "$ROOT_DIR/deploy/debian/build-demo-iso.sh"
