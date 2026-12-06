@@ -31,9 +31,9 @@ done
 
 KERNEL=${CORENAS_KERNEL:-}
 if [[ -z "$KERNEL" ]]; then
-  KERNEL=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*' -print 2>/dev/null | sort -V | tail -n 1)
+  KERNEL=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' -print 2>/dev/null | sort -V | tail -n 1)
 fi
-[[ -r "$KERNEL" ]] || { echo 'error: readable kernel required' >&2; exit 1; }
+[[ -r "$KERNEL" ]] || { echo 'error: readable generic kernel required (or set CORENAS_KERNEL explicitly)' >&2; exit 1; }
 [[ -d "$ROOT_DIR/apps/web/node_modules" ]] || { echo 'error: apps/web dependencies are missing; run npm ci first' >&2; exit 1; }
 
 npm --prefix "$ROOT_DIR/apps/web" run build
@@ -82,10 +82,16 @@ copy_libs "$BUSYBOX" "$BUILD_DIR/installer-root"
 copy_libs "$BUSYBOX" "$BUILD_DIR/target-root"
 
 kernel_release=$(basename "$KERNEL" | sed 's/^vmlinuz-//')
+# Select generic appliance coverage, not the runner's newer cloud-only kernel.
+# Log the exact metadata tree; absence must never be reported as builtin support.
+printf 'CoreNAS kernel: %s; module metadata: /lib/modules/%s\n' "$KERNEL" "$kernel_release"
+# Storage/filesystem roots below are mandatory. Only legacy EHCI controllers
+# may be unavailable; present optional drivers still require a valid closure.
+optional_hardware=(--optional-hardware ehci-pci --optional-hardware ehci-hcd)
 # Resolve the complete dependency graph rather than copying selected leaf modules.
-modules=(ahci libahci sd_mod ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169 phylink mii usb-storage uas xhci-pci xhci-hcd ehci-pci ehci-hcd e1000 virtio_net virtio_pci virtio_blk)
-python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kernel_release" "$BUILD_DIR/installer-root" "${modules[@]}" isofs
-python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kernel_release" "$BUILD_DIR/target-root" "${modules[@]}"
+modules=(ahci libahci sd_mod ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169 phylink mii usb-storage uas xhci-pci xhci-hcd e1000 virtio_net virtio_pci virtio_blk)
+python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kernel_release" "$BUILD_DIR/installer-root" "${modules[@]}" isofs "${optional_hardware[@]}"
+python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kernel_release" "$BUILD_DIR/target-root" "${modules[@]}" "${optional_hardware[@]}"
 
 cp "$ROOT_DIR/deploy/debian/installer/installer-init" "$BUILD_DIR/installer-root/init"
 cp "$ROOT_DIR/deploy/debian/installer/runtime-init" "$BUILD_DIR/target-root/sbin/init"
