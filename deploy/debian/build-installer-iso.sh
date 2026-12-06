@@ -95,6 +95,8 @@ python3 "$ROOT_DIR/deploy/debian/installer/module_graph.py" "/lib/modules/$kerne
 
 cp "$ROOT_DIR/deploy/debian/installer/installer-init" "$BUILD_DIR/installer-root/init"
 cp "$ROOT_DIR/deploy/debian/installer/runtime-init" "$BUILD_DIR/target-root/sbin/init"
+cp "$ROOT_DIR/deploy/debian/installer/runtime-dhcp" "$BUILD_DIR/target-root/sbin/corenas-dhcp"
+chmod 0755 "$BUILD_DIR/target-root/sbin/corenas-dhcp"
 cp "$ROOT_DIR/deploy/debian/installer/boot-init" "$BUILD_DIR/target-root/init"
 chmod 0755 "$BUILD_DIR/target-root/init"
 chmod 0755 "$BUILD_DIR/installer-root/init" "$BUILD_DIR/target-root/sbin/init"

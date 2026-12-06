@@ -21,7 +21,13 @@ for path in /sys/class/net/*; do
   iface=${path##*/}
   [ "$iface" = lo ] && continue
   ip link set "$iface" up 2>/dev/null || true
-  udhcpc -b -n -q -t 5 -i "$iface" 2>/dev/null || true
+  # udhcpc only negotiates a lease; the event script must apply it.
+  if ! udhcpc -n -q -t 5 -i "$iface" -s /sbin/corenas-dhcp; then
+    echo "CoreNAS network DHCP failed: $iface" >&2
+  fi
+  echo "CoreNAS network IPv4: $iface"
+  ip -4 addr show dev "$iface" || true
+  ip route show dev "$iface" || true
 done
 
 if ! /usr/bin/node --version >/dev/null 2>&1; then

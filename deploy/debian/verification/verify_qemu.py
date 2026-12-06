@@ -74,6 +74,18 @@ class Conversation:
         self.data = b''
         self.token = None
         self.fatal_tail = b''
+        self.gateway_listening = False
+        self.lease_applied = False
+
+    def diagnostics(self, http_state):
+        # Allowlisted values only: never serialize token, serial, HTTP text or headers.
+        allowed = {'not-attempted', 'ui-reached', 'transport-unreachable'}
+        if http_state not in allowed and not re.fullmatch(r'http-status-[0-9]{3}', http_state):
+            http_state = 'unknown'
+        return {'token_complete': bool(self.token),
+                'gateway_listening': self.gateway_listening,
+                'dhcp_lease_applied': self.lease_applied,
+                'forward_guest': '10.0.2.15:8080', 'http_state': http_state}
 
     def feed(self, chunk, send):
         # Check before prompt replies/completion and before truncating the buffer.
@@ -87,6 +99,8 @@ class Conversation:
         if any(marker in scan for marker in REFUSAL_SERIAL):
             raise RuntimeError('guest installer refused installation; see redacted serial log')
         self.data = (self.data + chunk)[-131072:]
+        self.gateway_listening |= b'CoreNAS gateway listening on http://0.0.0.0:8080' in self.data
+        self.lease_applied |= b'CoreNAS network lease applied:' in self.data
         match = TOKEN.search(self.data)
         if match and b'\n' in self.data[match.end():]:
             self.token = match[1].decode().strip()
@@ -175,7 +189,7 @@ def command(qemu, code, variables, disk, iso=None, port=None):
               '-drive', f'if=pflash,format=raw,file={variables}',
               '-drive', f'file={disk},format=raw,if=none,id=install-disk',
               '-device', 'ide-hd,drive=install-disk,bus=ide.0,unit=0,serial=CORENAS-VERIFY-DISK',
-              '-nic', ('user,model=e1000,hostfwd=tcp:127.0.0.1:' + str(port) + '-:8080') if port else 'none',
+              '-nic', ('user,model=e1000,hostfwd=tcp:127.0.0.1:' + str(port) + '-10.0.2.15:8080') if port else 'none',
               '-boot', 'order=d' if iso else 'order=c']
     if iso:
         result += ['-drive', f'file={iso},format=raw,if=ide,index=2,media=cdrom,readonly=on']
@@ -258,6 +272,7 @@ def run(args, out):
     with VM(cmd, out / 'serial-boot.log') as vm:
         deadline = time.monotonic() + args.boot_timeout
         next_http = 0
+        http_state = 'not-attempted'
         while time.monotonic() < deadline:
             vm.pump()
             if not vm.conversation.token or time.monotonic() < next_http:
@@ -265,6 +280,7 @@ def run(args, out):
             next_http = time.monotonic() + 2
             try:
                 page = request(args.port, '/')
+                http_state = 'ui-reached'
                 h = json.loads(request(args.port, '/api/v1/health', vm.conversation.token))
                 if b'<html' not in page.lower() or not health_valid(h):
                     raise RuntimeError('HTTP responded but CoreNAS UI/UEFI health contract did not match')
@@ -272,10 +288,18 @@ def run(args, out):
                     'url': f'http://127.0.0.1:{args.port}', 'ui_html': True,
                     'health': h, 'authentication': 'ephemeral first-boot bearer (not retained)'}, indent=2) + '\n')
                 break
+            except urllib.error.HTTPError as error:
+                # Status only, never response body/headers or exception text.
+                http_state = 'http-status-' + str(error.code)
+                if error.code in (401, 403):
+                    raise RuntimeError('forwarded HTTP authentication rejected (status ' + str(error.code) + ')') from None
             except (urllib.error.URLError, TimeoutError, ConnectionError):
+                http_state = 'transport-unreachable'
                 continue
         else:
-            raise TimeoutError('installed boot/forwarded authenticated HTTP deadline exceeded')
+            (out / 'boot-diagnostics.json').write_text(json.dumps(
+                vm.conversation.diagnostics(http_state), indent=2) + '\n')
+            raise TimeoutError('installed boot/forwarded authenticated HTTP deadline exceeded; see boot-diagnostics.json')
     (out / 'installed-disk.sha256').write_text(digest(disk) + '  disposable-sda.raw\n')
 
 

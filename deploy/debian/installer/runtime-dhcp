@@ -1,0 +1,26 @@
+#!/bin/sh
+# BusyBox udhcpc event hook: never evaluate lease-supplied shell text.
+set -eu
+case "${1:-}" in
+  deconfig)
+    ip -4 addr flush dev "$interface"
+    ;;
+  bound|renew)
+    : "${interface:?missing interface}" "${ip:?missing address}" "${subnet:?missing subnet}"
+    # BusyBox ip accepts dotted-decimal netmasks as prefix lengths.
+    ip -4 addr flush dev "$interface"
+    ip -4 addr add "$ip/$subnet" dev "$interface"
+    # Remove stale DHCP routes before applying this lease's first router.
+    ip route del default dev "$interface" 2>/dev/null || true
+    for gateway in ${router:-}; do
+      ip route add default via "$gateway" dev "$interface"
+      break
+    done
+    # The installed root has a writable /etc; an empty DNS list clears old DNS.
+    : > /etc/resolv.conf
+    for server in ${dns:-}; do
+      printf 'nameserver %s\n' "$server" >> /etc/resolv.conf
+    done
+    echo "CoreNAS network lease applied: $interface"
+    ;;
+esac

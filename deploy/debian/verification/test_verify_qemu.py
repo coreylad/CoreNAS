@@ -101,6 +101,23 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(c.token, 'test-secret')
         self.assertNotIn(b'test-secret', v.redact(line))
 
+    def test_token_all_splits_crlf_and_safe_timeout_diagnostics(self):
+        line = b'CoreNAS first-boot token (store securely, shown once): fixture-only-secret\r\n'
+        for split in range(len(line) + 1):
+            c = v.Conversation()
+            c.feed(line[:split], lambda _: None)
+            c.feed(line[split:], lambda _: None)
+            self.assertEqual(c.token, 'fixture-only-secret')
+            data = c.diagnostics('transport-unreachable')
+            self.assertTrue(data['token_complete'])
+            self.assertFalse(data['dhcp_lease_applied'])
+            self.assertNotIn(c.token, json.dumps(data))
+            self.assertEqual(c.diagnostics(c.token)['http_state'], 'unknown')
+        c.feed(b'CoreNAS network lease applied: eth0\n'
+               b'CoreNAS gateway listening on http://0.0.0.0:8080\n', lambda _: None)
+        self.assertTrue(c.diagnostics('http-status-401')['gateway_listening'])
+        self.assertTrue(c.diagnostics('http-status-401')['dhcp_lease_applied'])
+
     def test_fatal_serial_every_split_before_replies_or_success(self):
         for marker in v.FATAL_SERIAL:
             for split in range(len(marker) + 1):
@@ -153,7 +170,7 @@ class HarnessTests(unittest.TestCase):
             for i, arg in enumerate(cmd[:-1]):
                 if arg == '-drive':
                     self.assertNotIn('serial=', cmd[i + 1])
-        self.assertIn('user,model=e1000,hostfwd=tcp:127.0.0.1:8080-:8080', boot)
+        self.assertIn('user,model=e1000,hostfwd=tcp:127.0.0.1:8080-10.0.2.15:8080', boot)
         self.assertFalse(any('/iso' in x or '/install-vars' in x or 'cdrom' in x for x in boot))
         self.assertFalse(any('/dev/' in x or 'kvm' in x for x in install + boot))
 
