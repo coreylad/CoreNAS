@@ -38,7 +38,7 @@ The repository is pre-alpha and not feature-complete yet. It now includes:
 The missing product gates are deliberate: production identity/CSRF/rotation,
 installer execution, storage mutations, SMB/NFS, users/ACLs, health,
 updates/rollback, recovery, and M72e validation. The inventory-only ISO is a
-proof artifact, never the official feature-complete endpoint.
+local/CI proof artifact, never a product release or feature-complete endpoint.
 
 ## Why
 

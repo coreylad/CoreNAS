@@ -5,7 +5,8 @@
 Active direction, with the original staging record partly superseded by current
 implementation. Decision 0007 is the canonical summary. The repository now has
 a working read-only gateway/auth/UI slice and a fail-closed OpenZFS status
-adapter; the image remains an inventory-only validation artifact.
+adapter; the current image remains an inventory-only validation artifact and
+must not be published as a product release.
 
 ## Decision
 

@@ -39,8 +39,9 @@ The explicit ISO build writes only under ignored
 `deploy/debian/build/`. It uses a small UEFI x86_64 demo boot path and
 publishes through the GitHub pre-alpha workflow; it does not install packages
 on the host or touch a target disk. Required host tools are checked before
-image work. The workflow uploads ISO, manifest, and checksum files to a GitHub
-release rather than committing binaries.
+image work. The product-release workflow refuses this inventory-only artifact; it will
+only publish an image whose manifest proves the installer/storage release
+contract. Validation binaries remain local or CI artifacts, not product releases.
 
 The current image boots a read-only demo, attempts DHCP on non-loopback
 interfaces, and exposes captured inventory. It is not the official product,
@@ -70,8 +71,8 @@ inventory-only.
 
 ## Release policy
 
-All published artifacts remain pre-alpha until Corey explicitly authorizes a v1
-release. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks
+Any eventual product artifact remains pre-alpha until Corey explicitly authorizes
+a v1 release. The current inventory-only validation image is not a product release. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks
 the release pre-release, and refuses stable/v1 version strings. ISO binaries
 are workflow artifacts, not tracked repository files.
 

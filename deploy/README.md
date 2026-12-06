@@ -42,9 +42,9 @@ deploy/debian/build.sh --stage
 
 The explicit ISO build produces a temporary UEFI x86_64 inventory/demo image
 under ignored build output. The GitHub workflow uploads the ISO, manifest, and
-SHA-256 file to a pre-alpha release; no binary belongs in the repository. The
-image intentionally has no partitioner, OpenZFS/ZFS write path, SMB/NFS,
-installer, or recovery implementation.
+SHA-256 file only after the product-release contract passes; no binary belongs
+in the repository. The current image intentionally has no partitioner, OpenZFS/ZFS
+write path, SMB/NFS, installer, or recovery implementation and is not releaseable.
 
 No image command touches a target disk. A release must include its inputs,
 manifest, checksum, architecture, and the explicit pre-alpha/demo limitation.

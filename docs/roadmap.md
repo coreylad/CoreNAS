@@ -47,7 +47,7 @@ Status: **in progress**
 - Keep Debian as the only active product base and installer direction.
 - Document the gateway as a working read-only vertical slice, not a placeholder.
 - Label the remaining mock UI surfaces and inventory-only ISO honestly; neither
-  is the feature-complete product.
+  is the feature-complete product, and the ISO must never be published as one.
 - Extend CI beyond the web build to run gateway tests, fixture harness tests,
   documentation checks, shell syntax, and non-destructive Debian checks.
 - Keep every release at `0.x.y-pre-alpha.n` until the owner authorizes v1.
@@ -70,8 +70,8 @@ Status: **in progress**
   isolated QEMU/OVMF through the CoreNAS initramfs.
 - Capture input versions, resource measurements, file manifest, and checksums.
 - Keep this temporary validation artifact inventory-only: no partitioning,
-  formatting, pool import/creation, or installation. It must not be presented
-  as the feature-complete product.
+  formatting, pool import/creation, or installation. It is local/CI proof only
+  and must not be published as a product release.
 
 **Dependencies:** Now 1; operator-provided Debian live-build/xorriso toolchain;
 disposable VM with capacity recorded before build.

@@ -24,8 +24,8 @@ inventory viewer. Feature-complete means a real installer, storage backend,
 pool/dataset/snapshot lifecycle, SMB/NFS sharing, users and permissions, health
 and disk replacement paths, updates, rollback, recovery, and a functioning gateway/UI on the supported low-end profile. The current repository is not yet
 that finished product: writes, shares, upgrades, and recovery remain gated.
-The inventory-only ISO is a temporary boot and safety-validation artifact, not
-the product endpoint. Everything remains pre-alpha until Corey explicitly
+The inventory-only ISO is a temporary local boot and safety-validation artifact,
+not a product release or product endpoint. Everything remains pre-alpha until Corey explicitly
 authorizes a v1 release.
 
 Third-party components retain their own licenses, copyrights, trademarks, and
@@ -115,9 +115,9 @@ server and its local API proxy.
 The active image path is `deploy/debian`. Its current ISO is a temporary
 inventory-only validation artifact: UEFI x86_64 boot, static UI/demo access,
 read-only hardware discovery, and no partitioning, formatting, wiping, pool
-creation, or installation. The workflow uploads ISO, manifest, and checksum
-files to a GitHub **pre-alpha release**; binaries are not committed to the
-repository. No release may use a stable or v1 version until explicitly
+creation, or installation. It is not published as a GitHub product release.
+The product-release workflow refuses this artifact until the installer, storage,
+sharing, health, recovery, and low-end gates are complete. No release may use a stable or v1 version until explicitly
 authorized.
 
 `deploy/debian/build.sh --check` is safe and CI-friendly. Image builds run

@@ -1,4 +1,4 @@
-name: CoreNAS pre-alpha ISO release
+name: CoreNAS pre-alpha product ISO release
 
 on:
   workflow_dispatch:
@@ -8,9 +8,6 @@ on:
         required: true
         default: 0.1.0-pre-alpha.1
         type: string
-  push:
-    tags:
-      - 'v*.*.*-pre-alpha.*'
 
 permissions:
   contents: write
@@ -21,7 +18,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build and publish pre-alpha ISO
+    name: Build and publish product pre-alpha ISO
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -62,7 +59,7 @@ jobs:
       - name: Install web dependencies
         run: npm --prefix apps/web ci
 
-      - name: Build inventory-only ISO
+      - name: Build candidate ISO
         env:
           CORENAS_VERSION: ${{ steps.version.outputs.version }}
         run: deploy/debian/build.sh --build
@@ -80,8 +77,13 @@ jobs:
           test -f "$iso"
           test ! -e deploy/debian/release
           sha256sum -c "$sha"
-          grep -Fx 'mode=inventory-only-demo' "$manifest"
-          grep -Fx 'disk_policy=no-write' "$manifest"
+          if grep -Fxq 'mode=inventory-only-demo' "$manifest"; then
+            echo 'Refusing to publish an inventory-only validation artifact.' >&2
+            echo 'A product release needs the installer/storage release contract.' >&2
+            exit 1
+          fi
+          grep -Fx 'mode=product-pre-alpha' "$manifest"
+          grep -Fx 'disk_policy=installer-safe' "$manifest"
           grub-file --is-x86_64-efi deploy/debian/build/demo-iso/iso/EFI/BOOT/BOOTX64.EFI
           xorriso -indev "$iso" -report_el_torito as_mkisofs 2>&1 | grep -Fx -- "-e '/EFI/BOOT/efiboot.img'"
           echo "iso=$iso" >> "$GITHUB_OUTPUT"
@@ -101,13 +103,11 @@ jobs:
           set -euo pipefail
           notes=$(mktemp)
           cat > "$notes" <<EOF
-          CoreNAS $VERSION pre-alpha test image.
+          CoreNAS $VERSION pre-alpha product image.
 
-          This is an inventory-only Debian demo image, not a production NAS installer.
-          It does not partition, format, import, or create storage pools. No external
-          NAS product or vendor runtime is included or required.
-
-          Intended for disposable UEFI x86_64 VM or spare-hardware testing only.
+          This release is published only after the installer, storage, sharing,
+          health, recovery, and low-end hardware gates pass. It remains pre-alpha
+          and is not a stable release.
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ISO" "$SHA" "$MANIFEST" --clobber

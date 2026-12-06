@@ -17,8 +17,8 @@ truthfulness or data safety for a smoother-looking screen.
 These principles describe the target feature-complete pre-alpha product. The
 current build is deliberately read-only: the gateway exposes live inventory and
 fail-closed OpenZFS status, while the inventory-only ISO is a temporary boot
-validation artifact. No principle below authorizes a disk write, pool mutation,
-or share creation before the roadmap safety gates pass. Transitional mock UI
+validation artifact, never a product release. No principle below authorizes a
+disk write, pool mutation, or share creation before the roadmap safety gates pass. Transitional mock UI
 surfaces must be labelled and must never imply that an operation succeeded.
 
 ## 1. Explain before you ask

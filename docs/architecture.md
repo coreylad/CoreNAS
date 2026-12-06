@@ -146,8 +146,8 @@ node services/gateway/server.mjs
 ```
 
 The gateway defaults to loopback. The Debian ISO workflow is a temporary
-inventory-only validation artifact published as a pre-alpha GitHub release;
-it is not the official feature-complete product. Release versioning stays
+inventory-only validation artifact kept for local/CI boot proof; it is not
+published as a product release and is not the official feature-complete product. Release versioning stays
 `0.x.y-pre-alpha.n` until the owner authorizes v1.
 
 ## Open questions
