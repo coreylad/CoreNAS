@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 BUILD_DIR="$ROOT_DIR/deploy/debian/build/demo-iso"
-RELEASE_DIR="$ROOT_DIR/deploy/debian/release"
-VERSION=${CORENAS_VERSION:-0.1.0}
+RELEASE_DIR="$ROOT_DIR/deploy/debian/build/release"
+VERSION=${CORENAS_VERSION:-0.1.0-pre-alpha.1}
 OUT="$RELEASE_DIR/CoreNAS-demo-${VERSION}-amd64.iso"
 
 usage() {
@@ -13,10 +13,10 @@ Usage: $0
 
 Build the small UEFI x86_64 CoreNAS inventory-only test ISO. The image is a
 bootable demo, not a production installer or NAS storage release. It writes
-only under deploy/debian/build and deploy/debian/release.
+only under deploy/debian/build.
 
 Optional environment variables:
-  CORENAS_VERSION  release label (default: 0.1.0)
+  CORENAS_VERSION  pre-alpha release label (default: 0.1.0-pre-alpha.1)
   CORENAS_KERNEL   kernel image (default: newest /boot/vmlinuz-*)
   CORENAS_XORRISO  xorriso executable
   CORENAS_MKFS_FAT mkfs.fat executable

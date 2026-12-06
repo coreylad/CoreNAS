@@ -1,7 +1,0 @@
-version=0.1.0
-architecture=x86_64
-boot=UEFI
-mode=inventory-only-demo
-kernel=vmlinuz-7.0.0-44-generic
-source_kernel=/boot/vmlinuz-7.0.0-44-generic
-disk_policy=no-write

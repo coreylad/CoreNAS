@@ -31,11 +31,12 @@ deploy/debian/build.sh --stage
 build, and produces a manifest. It does not inspect or modify block devices.
 
 --build is intentionally explicit and creates a test ISO in
-deploy/debian/release. It uses a small BusyBox initramfs and the host-selected
+deploy/debian/build/release. The release workflow uploads it to a GitHub
+pre-alpha release rather than committing the binary. It uses a small BusyBox initramfs and the host-selected
 Linux kernel, so this is a demo artifact rather than a production Debian
 installer. It requires xorriso, mkfs.fat, mcopy, grub-mkstandalone, grub-file,
 cpio, and busybox. The build writes only under deploy/debian/build/ and
-deploy/debian/release/; it never installs packages or touches a target disk.
+deploy/debian/build/; it never installs packages or touches a target disk.
 
 The image boots UEFI x86_64, starts a read-only BusyBox web server on port
 8080, attempts DHCP on non-loopback interfaces, and exposes the captured
@@ -62,6 +63,14 @@ Before any target disk write, CoreNAS must:
 
 No current command crosses this boundary. The demo ISO is deliberately
 inventory-only.
+
+## Release policy
+
+All published artifacts remain pre-alpha until the project owner explicitly
+authorizes a v1 release. The GitHub workflow accepts only versions matching
+0.x.y-pre-alpha.n, always marks the GitHub release as a pre-release, and refuses
+stable or v1 version strings. ISO binaries are workflow artifacts, not tracked
+files in the repository.
 
 ## Optional TrueNAS research inputs
 
