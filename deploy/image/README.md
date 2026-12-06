@@ -11,9 +11,20 @@ The recommended first appliance is stock TrueNAS Community Edition plus the
 CoreNAS gateway and web assets. TrueNAS remains responsible for storage and
 recovery. See [the installer architecture decision](../../docs/decisions/0002-installer-architecture.md).
 
-The eventual image build will need a pinned TrueNAS installer/base artifact
-provided through an explicitly reviewed release process. The repository does
-not redistribute that artifact and does not silently download one.
+The public `truenas/scale-build` repository is no longer maintained as a
+current builder, so do not clone it as the image build system. The eventual
+image build needs a pinned official TrueNAS Community Edition ISO as an
+external base artifact, recorded with its version, HTTPS URL, SHA-256, and
+verified detached PGP signature. The repository does not redistribute that
+artifact, silently download it, or auto-import release keys. TrueNAS branding
+and licensing remain upstream boundaries; CoreNAS is separately versioned.
+
+For an explicit, non-destructive fetch and verification, copy
+`truenas-base.env.example` to a private file and use
+`fetch-truenas-base.sh` with the values from the official download page. The
+helper refuses to overwrite an existing output, requires an operator-supplied
+PGP keyring, and never touches block devices. It is not part of the default ISO
+build path.
 
 ## Safe local checks
 
@@ -28,9 +39,9 @@ described. It does not inspect or modify block devices.
 
 ## Build status
 
-An ISO is not produced yet. A real bootable ISO requires a pinned TrueNAS base
-artifact and an approved image assembly toolchain (`xorriso`/equivalent plus
-the upstream boot payload). The current host lacks `xorriso`, and the CoreNAS
+An ISO is not produced yet. A real bootable ISO requires a verified pinned
+TrueNAS base artifact and an approved image assembly toolchain
+(`xorriso`/equivalent plus the upstream boot payload). The current host lacks `xorriso`, and the CoreNAS
 gateway is still a placeholder, so a production installer would be misleading.
 
 When implemented, the build must be reproducible and emit:

@@ -20,6 +20,15 @@ CoreNAS gateway and built web UI as a separately versioned integration layer.
 This preserves the safety-critical storage implementation and gives CoreNAS a
 real platform to exercise while the gateway and UI are still incomplete.
 
+The public `truenas/scale-build` repository is no longer maintained as a
+current builder; CoreNAS must not clone or treat it as the image build system.
+Use an official TrueNAS Community Edition ISO only after recording its version,
+HTTPS URL, SHA-256, and detached PGP signature verification. CoreNAS may
+provide a user-invoked fetch/verify helper, but must not silently download,
+redistribute, or auto-import release keys. TrueNAS branding and licensing
+remain upstream boundaries; CoreNAS is a separately versioned post-install or
+first-boot integration until a supported full build toolchain exists.
+
 ## Why not a custom Debian/Ubuntu image now?
 
 A custom image would require CoreNAS to own or integrate boot, installer
