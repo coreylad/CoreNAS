@@ -1,8 +1,8 @@
 # Deployment notes
 
 CoreNAS is a Debian-native pre-alpha appliance in active development. The
-current deployment artifacts prove boot, UI, gateway, and read-only inventory
-contracts; they are not yet a production installer or storage release.
+current deployment path is the UEFI x86_64 installer ISO; storage sharing,
+updates, and recovery services remain staged behind the roadmap safety gates.
 
 ## Local UI and gateway
 
@@ -31,23 +31,23 @@ read-only capabilities. See [services/gateway/README.md](../services/gateway/REA
 A future LAN deployment needs an explicit reverse-proxy/TLS decision. The
 browser must never receive a storage or upstream API credential.
 
-## Debian validation image
+## Installer ISO
 
 The active image path is [`debian/`](debian/). Run:
 
 ```bash
 deploy/debian/build.sh --check
-deploy/debian/build.sh --stage
+deploy/debian/build.sh --build
 ```
 
-The explicit ISO build produces a temporary UEFI x86_64 inventory/demo image
-under ignored build output. The GitHub workflow uploads the ISO, manifest, and
-SHA-256 file only after the product-release contract passes; no binary belongs
-in the repository. The current image intentionally has no partitioner, OpenZFS/ZFS
-write path, SMB/NFS, installer, or recovery implementation and is not releaseable.
+The build targets a UEFI x86_64 installer ISO under ignored build output; end-to-end installation is not yet verified. The
+installer writes to a disk only after the user selects the target disk,
+acknowledges a verified backup, and confirms the installation a second time.
+The GitHub workflow uploads the ISO, manifest, and SHA-256 file only after the
+release contract passes; no binary belongs in the repository.
 
-No image command touches a target disk. A release must include its inputs,
-manifest, checksum, architecture, and the explicit pre-alpha/demo limitation.
+No image command touches a host disk. A release must include its inputs,
+manifest, checksum, and architecture.
 
 See the [M72e target profile](../docs/deployment/lenovo-thinkcentre-m72e.md),
 [roadmap](../docs/roadmap.md), and [Debian-native decision](../docs/decisions/0007-debian-native-appliance-direction.md).

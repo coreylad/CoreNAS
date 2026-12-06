@@ -41,7 +41,7 @@ storage operations.
 - Keep storage adapters fail-closed and fixture-testable.
 - Treat installer plans as non-executable until the installer safety gates,
   audit trail, recovery path, and disposable tests are complete.
-- Do not claim that the inventory-only ISO is the finished product.
+- Do not describe staged capabilities as finished features.
 - Keep the Debian appliance self-contained; do not add an external appliance
   or vendor runtime as a normal build dependency.
 - Keep secrets out of the repository and logs.

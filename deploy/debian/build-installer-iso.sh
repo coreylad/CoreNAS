@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+BUILD_DIR="$ROOT_DIR/deploy/debian/build/installer-iso"
+RELEASE_DIR="$ROOT_DIR/deploy/debian/build/release"
+VERSION=${CORENAS_VERSION:-0.1.0-pre-alpha.3}
+OUT="$RELEASE_DIR/CoreNAS-installer-$VERSION-amd64.iso"
+
+find_tool() {
+  local override=$1 name=$2
+  if [[ -n "$override" ]]; then
+    [[ -x "$override" ]] || { echo "error: tool is not executable: $override" >&2; exit 1; }
+    printf '%s' "$override"
+    return
+  fi
+  command -v "$name" || { echo "error: required tool unavailable: $name" >&2; exit 1; }
+}
+
+XORRISO=$(find_tool "${CORENAS_XORRISO:-}" xorriso)
+MKFS_FAT=$(find_tool "${CORENAS_MKFS_FAT:-}" mkfs.fat)
+MCOPY=$(find_tool "${CORENAS_MCOPY:-}" mcopy)
+GRUB_STANDALONE=$(find_tool "${CORENAS_GRUB_MKSTANDALONE:-}" grub-mkstandalone)
+GRUB_FILE=$(find_tool "${CORENAS_GRUB_FILE:-}" grub-file)
+CPIO=$(find_tool "${CORENAS_CPIO:-}" cpio)
+BUSYBOX=$(find_tool "${CORENAS_BUSYBOX:-}" busybox)
+for tool in sfdisk mkfs.ext4 mount umount lsblk blkid partprobe tar; do
+  command -v "$tool" >/dev/null || { echo "error: required installer tool unavailable: $tool" >&2; exit 1; }
+done
+
+KERNEL=${CORENAS_KERNEL:-}
+if [[ -z "$KERNEL" ]]; then
+  KERNEL=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*' -print 2>/dev/null | sort -V | tail -n 1)
+fi
+[[ -r "$KERNEL" ]] || { echo 'error: readable kernel required' >&2; exit 1; }
+[[ -d "$ROOT_DIR/apps/web/node_modules" ]] || { echo 'error: apps/web dependencies are missing; run npm ci first' >&2; exit 1; }
+
+npm --prefix "$ROOT_DIR/apps/web" run build
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR/installer-root"/{bin,sbin,usr/bin,usr/sbin,usr/lib,lib,lib64,etc,dev,proc,sys,run,tmp} \
+  "$BUILD_DIR/target-root"/{bin,sbin,usr/bin,usr/sbin,usr/lib,lib,lib64,etc,dev,proc,sys,run,tmp,var/lib/corenas,opt/corenas/gateway,opt/corenas/web,lib/modules} \
+  "$BUILD_DIR/iso/boot" "$BUILD_DIR/iso/EFI/BOOT" "$RELEASE_DIR"
+
+copy_libs() {
+  local binary=$1 root=$2 line lib
+  while IFS= read -r line; do
+    lib=$(printf '%s\n' "$line" | sed -n 's/.*=> \([^ ]*\).*/\1/p; s/^\s*\(\/[^ ]*\) (0x.*/\1/p' | head -n1)
+    [[ -n "$lib" && -e "$lib" ]] || continue
+    mkdir -p "$root$(dirname "$lib")"
+    cp -L "$lib" "$root$lib"
+  done < <(ldd "$binary" 2>/dev/null || true)
+}
+
+copy_busybox_tree() {
+  local root=$1
+  cp -L "$BUSYBOX" "$root/bin/busybox"
+  chmod 0755 "$root/bin/busybox"
+  for applet in cat chmod cp cpio date dd df echo grep gzip head hostname ip kill ln ls mkdir mount mv printf ps readlink rm route sed sh sleep sort sync tar touch tr umount uname udhcpc httpd mdev switch_root; do
+    ln -sf /bin/busybox "$root/bin/$applet"
+  done
+  ln -sf /bin/busybox "$root/sbin/mdev"
+  ln -sf /bin/busybox "$root/sbin/insmod"
+  ln -sf /bin/busybox "$root/sbin/switch_root"
+}
+
+copy_tool() {
+  local name=$1 root=$2 path
+  path=$(command -v "$name")
+  mkdir -p "$root$(dirname "$path")"
+  cp -L "$path" "$root$path"
+  copy_libs "$path" "$root"
+}
+
+copy_module() {
+  local name=$1 root=$2 release=$3 source
+  source=$(find "/lib/modules/$release" -type f -name "$name.ko*" -print -quit 2>/dev/null || true)
+  [[ -n "$source" ]] || return 0
+  if [[ "$source" == *.zst ]] && command -v zstd >/dev/null 2>&1; then
+    mkdir -p "$root/lib/modules"
+    zstd -dc "$source" > "$root/lib/modules/$name.ko"
+  elif [[ "$source" == *.xz ]] && command -v xz >/dev/null 2>&1; then
+    mkdir -p "$root/lib/modules"
+    xz -dc "$source" > "$root/lib/modules/$name.ko"
+  else
+    mkdir -p "$root/lib/modules"
+    cp "$source" "$root/lib/modules/$name.ko"
+  fi
+}
+
+copy_busybox_tree "$BUILD_DIR/installer-root"
+copy_busybox_tree "$BUILD_DIR/target-root"
+for tool in sfdisk mkfs.fat mkfs.ext4 mount umount lsblk blkid partprobe cpio; do copy_tool "$tool" "$BUILD_DIR/installer-root"; done
+copy_tool node "$BUILD_DIR/target-root"
+copy_tool lsblk "$BUILD_DIR/target-root"
+copy_tool blkid "$BUILD_DIR/target-root"
+copy_libs "$BUSYBOX" "$BUILD_DIR/installer-root"
+copy_libs "$BUSYBOX" "$BUILD_DIR/target-root"
+
+kernel_release=$(basename "$KERNEL" | sed 's/^vmlinuz-//')
+# Base storage/filesystem modules for both installer and target roots.
+for module in ahci libahci sd_mod ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169 phylink mii usb-storage uas xhci-pci xhci-hcd ehci-pci ehci-hcd e1000 virtio_net virtio_pci virtio_blk; do
+  copy_module "$module" "$BUILD_DIR/installer-root" "$kernel_release"
+  copy_module "$module" "$BUILD_DIR/target-root" "$kernel_release"
+done
+# Installer-only extras: mount the ISO medium itself as the payload source
+# (sr_mod/cdrom/ata_piix are built into this kernel; isofs is a module).
+for module in isofs; do
+  copy_module "$module" "$BUILD_DIR/installer-root" "$kernel_release"
+done
+
+cp "$ROOT_DIR/deploy/debian/installer/installer-init" "$BUILD_DIR/installer-root/init"
+cp "$ROOT_DIR/deploy/debian/installer/runtime-init" "$BUILD_DIR/target-root/sbin/init"
+cp "$ROOT_DIR/deploy/debian/installer/boot-init" "$BUILD_DIR/target-root/init"
+chmod 0755 "$BUILD_DIR/target-root/init"
+chmod 0755 "$BUILD_DIR/installer-root/init" "$BUILD_DIR/target-root/sbin/init"
+cp -a "$ROOT_DIR/apps/web/dist/." "$BUILD_DIR/target-root/opt/corenas/web/"
+cp -a "$ROOT_DIR/services/gateway/." "$BUILD_DIR/target-root/opt/corenas/gateway/"
+mkdir -p "$BUILD_DIR/target-root/opt/apps/web"
+ln -s /opt/corenas/web "$BUILD_DIR/target-root/opt/apps/web/dist"
+printf '%s\n' '127.0.0.1 localhost corenas' > "$BUILD_DIR/target-root/etc/hosts"
+printf 'corenas\n' > "$BUILD_DIR/target-root/etc/hostname"
+printf '%s\n' "version=$VERSION" 'architecture=x86_64' 'mode=installed-appliance' 'disk_policy=explicit-target-confirmation' 'storage=read-only-until-configured' > "$BUILD_DIR/target-root/opt/corenas/BUILD-MANIFEST.txt"
+
+(
+  cd "$BUILD_DIR/target-root"
+  find . -print0 | "$CPIO" --null --create --format=newc 2>/dev/null | gzip -9 > "$BUILD_DIR/target-initrd.img"
+)
+
+cp "$KERNEL" "$BUILD_DIR/iso/boot/vmlinuz"
+
+cat > "$BUILD_DIR/grub.cfg" <<'GRUBCFG'
+set timeout=5
+set default=0
+search --no-floppy --set=root --file /boot/vmlinuz
+menuentry 'CoreNAS Installer (writes only after explicit confirmation)' {
+  linux /boot/vmlinuz console=tty0 console=ttyS0,115200n8
+  initrd /boot/installer-initrd.img
+}
+GRUBCFG
+
+"$GRUB_STANDALONE" --format=x86_64-efi --directory=/usr/lib/grub/x86_64-efi \
+  --modules='part_gpt fat ext2 iso9660 linux normal search search_fs_file search_fs_uuid configfile efi_gop all_video' \
+  --output="$BUILD_DIR/iso/EFI/BOOT/BOOTX64.EFI" \
+  "boot/grub/grub.cfg=$BUILD_DIR/grub.cfg"
+"$GRUB_FILE" --is-x86_64-efi "$BUILD_DIR/iso/EFI/BOOT/BOOTX64.EFI"
+
+(
+  cd "$BUILD_DIR/installer-root"
+  find . -print0 | "$CPIO" --null --create --format=newc 2>/dev/null | gzip -9 > "$BUILD_DIR/installer-initrd.img"
+)
+cp "$BUILD_DIR/installer-initrd.img" "$BUILD_DIR/iso/boot/installer-initrd.img"
+
+# The install payload stays on the ISO filesystem itself (mounted as /iso at
+# runtime); it is not embedded into the installer initrd, which keeps the
+# initrd small enough to load and decompress on low-memory UEFI machines.
+mkdir -p "$BUILD_DIR/iso/payload"
+cp "$BUILD_DIR/target-initrd.img" "$BUILD_DIR/iso/payload/target-initrd.img"
+cat > "$BUILD_DIR/installed-grub.cfg" <<'GRUBCFG'
+search --no-floppy --set=root --file /boot/grub/grub.cfg
+configfile ($root)/boot/grub/grub.cfg
+GRUBCFG
+"$GRUB_STANDALONE" --format=x86_64-efi --directory=/usr/lib/grub/x86_64-efi \
+  --modules='part_gpt fat ext2 linux normal search search_fs_file search_fs_uuid configfile efi_gop all_video' \
+  --output="$BUILD_DIR/iso/payload/BOOTX64.EFI" \
+  "boot/grub/grub.cfg=$BUILD_DIR/installed-grub.cfg"
+"$GRUB_FILE" --is-x86_64-efi "$BUILD_DIR/iso/payload/BOOTX64.EFI"
+
+mkdir -p "$BUILD_DIR/efi-copy/EFI/BOOT"
+cp "$BUILD_DIR/iso/EFI/BOOT/BOOTX64.EFI" "$BUILD_DIR/efi-copy/EFI/BOOT/BOOTX64.EFI"
+dd if=/dev/zero of="$BUILD_DIR/iso/EFI/BOOT/efiboot.img" bs=1M count=8 status=none
+"$MKFS_FAT" -F 12 -n CORENAS "$BUILD_DIR/iso/EFI/BOOT/efiboot.img" >/dev/null
+"$MCOPY" -i "$BUILD_DIR/iso/EFI/BOOT/efiboot.img" -s "$BUILD_DIR/efi-copy/EFI" ::EFI
+
+rm -f "$OUT" "$OUT.sha256" "$OUT.manifest"
+"$XORRISO" -as mkisofs -iso-level 3 -volid CORENAS_INSTALLER -eltorito-alt-boot -e EFI/BOOT/efiboot.img -no-emul-boot -isohybrid-gpt-basdat -output "$OUT" "$BUILD_DIR/iso"
+sha256sum "$OUT" > "$OUT.sha256"
+cat > "$OUT.manifest" <<MANIFEST
+version=$VERSION
+architecture=x86_64
+boot=UEFI
+mode=product-pre-alpha
+disk_policy=installer-safe
+install_layout=gpt-efi-ext4
+storage=read-only-until-configured
+MANIFEST
+"$XORRISO" -indev "$OUT" -ls / >/dev/null
+echo "ok: built $OUT"
+cat "$OUT.sha256"
+echo 'ok: build did not access host block devices'

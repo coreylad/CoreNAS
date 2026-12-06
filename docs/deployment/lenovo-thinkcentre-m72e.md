@@ -27,11 +27,11 @@ should use gateway/read-only lab mode until a lighter backend exists.
 
 ## Current CoreNAS mode
 
-The current gateway and UI can be evaluated read-only on this hardware after a
-separate backup decision. The current Debian ISO is inventory-only validation;
-it does not install, repartition, format, create pools, serve SMB/NFS, or
-provide recovery. Keep the M72e out of destructive tests until disposable or
-replaceable media and the roadmap safety harness are available.
+The gateway and UI can be evaluated on this hardware after a
+separate backup decision. Keep the M72e's existing disks out of destructive
+tests until disposable or replaceable media and the roadmap safety harness
+are available; the installer writes only to the disk explicitly selected
+through its backup-acknowledgment and confirmation steps.
 
 ## Conservative recommendation
 

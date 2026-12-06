@@ -1,0 +1,178 @@
+#!/bin/sh
+set -eu
+
+# Read-only safety helpers are kept before INSTALLER_MAIN for fixture tests.
+safety_is_block() { [ -b "$1" ]; }
+safety_error() { echo "Unsafe install target: $*" >&2; return 1; }
+safety_identity() (
+  disk=$1
+  medium=$2
+  case "$disk" in
+    /dev/*) ;;
+    *) safety_error 'expected an explicit /dev disk'; exit 1 ;;
+  esac
+  # Accept canonical device nodes only, not aliases, traversal or options.
+  case "${disk#/dev/}" in
+    ''|*[!a-zA-Z0-9_-]*) safety_error 'invalid device path'; exit 1 ;;
+  esac
+  safety_is_block "$disk" || { safety_error 'not a block device'; exit 1; }
+  [ "$(readlink -f "$disk")" = "$disk" ] || { safety_error 'noncanonical device'; exit 1; }
+  kind=$(lsblk -dnro TYPE "$disk") || exit 1
+  [ "$kind" = disk ] || { safety_error 'not a whole disk'; exit 1; }
+  serial=$(lsblk -dnro SERIAL "$disk") || exit 1
+  wwn=$(lsblk -dnro WWN "$disk") || exit 1
+  case "$serial$wwn" in
+    *[![:space:]]*) ;;
+    *) safety_error 'missing stable serial/WWN'; exit 1 ;;
+  esac
+  devno=$(lsblk -dnro MAJ:MIN "$disk") || exit 1
+  size=$(lsblk -bdnro SIZE "$disk") || exit 1
+  [ -n "$devno" ] && [ -n "$size" ] || exit 1
+  # All descendants (including mapper/RAID holders) must be writable and unused.
+  tree=$(lsblk --list --noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS "$disk") || exit 1
+  [ -n "$tree" ] || exit 1
+  printf '%s\n' "$tree" | while read -r number ro mounts; do
+    [ -n "$number" ] && [ "$ro" = 0 ] && [ -z "$mounts" ] || exit 1
+  done || { safety_error 'read-only or mounted disk/descendant'; exit 1; }
+  # Explicitly exclude the installer source and every backing parent disk.
+  [ -n "$medium" ] || { safety_error 'unknown installer source'; exit 1; }
+  parents=$(lsblk --inverse --list --noheadings --raw --output MAJ:MIN "$medium") || exit 1
+  [ -n "$parents" ] || exit 1
+  for parent in $parents; do
+    [ "$parent" != "$devno" ] || { safety_error 'installer medium or parent'; exit 1; }
+  done
+  printf '%s serial=%s wwn=%s devno=%s bytes=%s\n' "$disk" "$serial" "$wwn" "$devno" "$size"
+)
+
+safety_partition() {
+  # Last gate: re-read type, stable identity, mounts, RO and media ancestry
+  # after BOTH confirmations, immediately before the first destructive command.
+  current_identity=$(safety_identity "$1" "$2") || return 1
+  [ "$current_identity" = "$3" ] || { safety_error 'identity changed after confirmation'; return 1; }
+  printf 'label: gpt\n,512M,U\n,,L\n' | sfdisk --wipe always "$1"
+}
+
+# INSTALLER_MAIN
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /proc /sys /dev /run /tmp /mnt /iso
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+
+if [ -x /bin/mdev ]; then
+  echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null || true
+  mdev -s 2>/dev/null || true
+fi
+
+# Kernel modules are insmod'ed in dependency order; failures are tolerated so
+# that a missing optional module never blocks the installer.
+for module in libata libahci ahci ata_piix sd_mod sr_mod cdrom isofs nvme-core nvme_core nvme uas usb-storage usb_storage xhci-hcd xhci_hcd ehci-hcd ehci_hcd ext4 vfat fat nls_cp437 nls_ascii nls_iso8859-1 efivarfs r8169; do
+  for file in /lib/modules/"$module".ko /lib/modules/"$module".ko.xz /lib/modules/"$module".ko.zst; do
+    [ -r "$file" ] || continue
+    insmod "$file" 2>/dev/null || true
+  done
+done
+insmod /lib/modules/isofs.ko 2>/dev/null || true
+
+# Mount the installer medium so the payload (target root, kernel, EFI loader)
+# is read from the ISO instead of being embedded in this initrd. This keeps
+# the initrd small enough to boot on low-memory UEFI machines.
+media_mounted=
+for attempt in 1 2 3 4 5; do
+  mdev -s 2>/dev/null || true
+  device=
+  for candidate in $(blkid -o device 2>/dev/null || true); do
+    label=$(blkid -s LABEL -o value "$candidate" 2>/dev/null || true)
+    if [ "$label" = 'CORENAS_INSTALLER' ]; then
+      device=$candidate
+      break
+    fi
+  done
+  if [ -z "$device" ]; then
+    for candidate in /dev/sr0 /dev/sr1 /dev/sr2; do
+      [ -e "$candidate" ] || continue
+      device=$candidate
+      break
+    done
+  fi
+  if [ -n "$device" ]; then
+    if mount -t iso9660 -o ro "$device" /iso 2>/dev/null; then
+      media_mounted=1
+      break
+    fi
+  fi
+  sleep 2
+done
+
+if [ -z "$media_mounted" ] || [ ! -r /iso/payload/target-initrd.img ]; then
+  echo 'ERROR: installer medium with the CoreNAS payload was not found.'
+  echo 'Insert the CoreNAS installer ISO and try again, or press enter for a shell.'
+  exec sh
+fi
+
+echo
+echo 'CoreNAS installer'
+echo 'This installer writes only to the exact disk you select.'
+echo 'It creates a GPT, an EFI system partition, and an ext4 system partition.'
+echo 'Do not continue unless you have a verified backup of the selected disk.'
+echo
+
+lsblk --nodeps --output NAME,PATH,SIZE,MODEL,SERIAL,WWN,TRAN,TYPE,RO 2>/dev/null || true
+echo
+printf 'Target disk path (for example /dev/sda; no auto-selection): '
+read target
+identity=$(safety_identity "$target" "$device") || { echo 'Nothing was changed.'; exec sh; }
+echo
+echo 'Selected disk identity:'
+echo "$identity"
+echo
+printf 'Type BACKUP VERIFIED to confirm a verified backup: '
+read backup
+[ "$backup" = 'BACKUP VERIFIED' ] || { echo 'Backup confirmation did not match; nothing was changed.'; exec sh; }
+printf 'Type INSTALL CORENAS TO %s to erase and install: ' "$target"
+read confirm
+[ "$confirm" = "INSTALL CORENAS TO $target" ] || { echo 'Second confirmation did not match; nothing was changed.'; exec sh; }
+
+case "$target" in
+  /dev/nvme*[0-9]) prefix="$target"p ;;
+  /dev/mmcblk*[0-9]) prefix="$target"p ;;
+  /dev/*) prefix="$target" ;;
+esac
+esp="${prefix}1"
+rootpart="${prefix}2"
+
+echo 'Partitioning selected disk...'
+safety_partition "$target" "$device" "$identity" || { echo 'Install refused; no further writes.'; exec sh; }
+partprobe "$target" 2>/dev/null || true
+sleep 2
+mkfs.fat -F 32 -n CORENAS_EFI "$esp"
+mkfs.ext4 -F -L CORENAS_ROOT "$rootpart"
+mount "$rootpart" /mnt
+mkdir -p /mnt/boot/efi
+mount -t vfat -o iocharset=ascii "$esp" /mnt/boot/efi 2>/dev/null || mount "$esp" /mnt/boot/efi
+
+echo 'Installing CoreNAS system payload...'
+(cd /mnt && gzip -dc /iso/payload/target-initrd.img | cpio -idm)
+mkdir -p /mnt/boot/grub
+cp /iso/boot/vmlinuz /mnt/boot/vmlinuz
+cp /iso/payload/target-initrd.img /mnt/boot/initrd.img
+mkdir -p /mnt/boot/efi/EFI/BOOT
+cp /iso/payload/BOOTX64.EFI /mnt/boot/efi/EFI/BOOT/BOOTX64.EFI
+cat > /mnt/boot/grub.cfg <<EOF
+search --no-floppy --fs-uuid --set=root $(blkid -s UUID -o value "$rootpart")
+set prefix=(\$root)/boot/grub
+configfile \$prefix/grub.cfg
+EOF
+cat > /mnt/boot/grub/grub.cfg <<EOF
+search --no-floppy --fs-uuid --set=root $(blkid -s UUID -o value "$rootpart")
+linux /boot/vmlinuz root=UUID=$(blkid -s UUID -o value "$rootpart") console=tty0 console=ttyS0,115200n8
+initrd /boot/initrd.img
+EOF
+sync
+umount /mnt/boot/efi
+umount /mnt
+echo
+echo 'CoreNAS installation completed.'
+echo 'Remove the installer media and reboot.'
+echo
+exec sh

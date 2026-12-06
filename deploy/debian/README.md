@@ -1,23 +1,23 @@
-# Debian CoreNAS validation image and installer path
+# Debian CoreNAS installer
 
-This is the active product path for the **Debian-native CoreNAS appliance**.
-The current ISO is a safe validation/demo artifact, not a feature-complete
-installer or storage release. The product target remains a feature-complete
-pre-alpha NAS for low-end hardware; inventory-only behavior is temporary proof,
-not the endpoint.
+This is the active product path for the **Debian-native CoreNAS appliance**:
+a UEFI x86_64 installer ISO under development. End-to-end installation and
+installed-system boot remain unverified.
 
-## What exists
+## Current implementation
 
-- Explicit `build.sh --check`, `--stage`, and `--build` entrypoints.
-- A bootable UEFI x86_64 inventory/demo ISO path used for UI, boot, networking,
-  and read-only hardware discovery validation.
-- Read-only discovery using `uname`, `/proc`, `lsblk`, and `ip`.
-- A real local CoreNAS gateway that can serve the built UI and read-only API,
-  with auth/session foundation and fail-closed OpenZFS status inspection.
+- Explicit `build.sh --check` and `--build` entrypoints.
+- A UEFI x86_64 installer ISO under test: installer environment, target-system
+  payload, gateway, and built UI.
+- Disk discovery using `lsblk` with model, serial, size, transport, and
+  read-only state shown before any write.
+- An installer that partitions and formats only after target selection, a
+  verified-backup acknowledgment, and a second confirmation.
+- A target root with the gateway, built UI, and runtime init.
 - Manifest and SHA-256 output for workflow artifacts.
 
-The image does not yet contain a production installer, storage writer,
-OpenZFS/ZFS mutation path, SMB/NFS service, or recovery implementation.
+Storage sharing (SMB/NFS), pool mutation, updates, and recovery services are
+staged roadmap work.
 
 ## Commands
 
@@ -28,53 +28,33 @@ deploy/debian/build.sh --check
 npm --prefix apps/web run build
 npm --prefix services/gateway test
 npm --prefix services/gateway run test:harness
-deploy/debian/build.sh --stage
+deploy/debian/build.sh --build
 ```
 
-`--stage` writes only to ignored `deploy/debian/build/stage/`, requires a
-current web build, and emits a manifest. It never inspects or modifies a target
-block device.
+The build writes only under ignored `deploy/debian/build/` and does not install
+packages on the host or touch a host block device. Required host tools are
+checked before image work.
 
-The explicit ISO build writes only under ignored
-`deploy/debian/build/`. It uses a small UEFI x86_64 demo boot path and
-publishes through the GitHub pre-alpha workflow; it does not install packages
-on the host or touch a target disk. Required host tools are checked before
-image work. The product-release workflow refuses this inventory-only artifact; it will
-only publish an image whose manifest proves the installer/storage release
-contract. Validation binaries remain local or CI artifacts, not product releases.
+## Installer boundary
 
-The current image boots a read-only demo, attempts DHCP on non-loopback
-interfaces, and exposes captured inventory. It is not the official product,
-does not create a pool, and must not be used with irreplaceable data.
+Before any target disk write, the installer:
 
-## Gateway integration
+1. shows stable disk identity — path, model, serial, size, transport;
+2. warns that installation destroys existing data and requires a verified
+   backup acknowledgment (`BACKUP VERIFIED`);
+3. requires explicit target-disk selection and a second destructive
+   confirmation (`INSTALL CORENAS TO <target>`); and
+4. writes only to the selected disk.
 
-The gateway is developed and tested separately under
-[services/gateway](../../services/gateway/README.md). It serves the built UI on
-loopback, exposes capability reporting, sessions, inventory, audit/jobs, and
-read-only OpenZFS status. The ISO and gateway are not yet a complete installed
-appliance; integration into a supervised Debian installation is a roadmap gate.
-
-## Future installation boundary
-
-Before any target disk write, CoreNAS must:
-
-1. show stable disk identity, model, serial, size, transport, and health;
-2. warn that installation can destroy existing data and require verified backup
-   acknowledgement;
-3. require explicit target-disk selection and a second destructive confirmation;
-4. create an auditable plan before partitioning or formatting; and
-5. provide recovery/configuration export and rollback documentation.
-
-No current command crosses this boundary. The demo ISO is deliberately
-inventory-only.
+The install payload ships on the installer medium and is mounted at runtime,
+so the installer initrd stays small enough to boot on low-memory UEFI
+machines.
 
 ## Release policy
 
-Any eventual product artifact remains pre-alpha until Corey explicitly authorizes
-a v1 release. The current inventory-only validation image is not a product release. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks
-the release pre-release, and refuses stable/v1 version strings. ISO binaries
-are workflow artifacts, not tracked repository files.
+Publication is disabled pending functional and product gates. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks the
+release pre-release, and rejects stable/v1 version strings. ISO binaries are
+workflow artifacts, not tracked repository files.
 
 ## Storage milestones
 

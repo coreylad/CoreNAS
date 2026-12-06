@@ -4,9 +4,9 @@
 
 Active direction, with the original staging record partly superseded by current
 implementation. Decision 0007 is the canonical summary. The repository now has
-a working read-only gateway/auth/UI slice and a fail-closed OpenZFS status
-adapter; the current image remains an inventory-only validation artifact and
-must not be published as a product release.
+a working read-only gateway/auth/UI slice, a fail-closed OpenZFS status
+adapter, and a UEFI x86_64 installer under test designed to write only after
+the explicit target-selection and confirmation steps.
 
 ## Decision
 
@@ -21,10 +21,12 @@ configuration export, gateway, UI, jobs, audit, and low-end hardware contract.
 
 ## Current boundary
 
-The current build owns a safe live/demo boot contract, static UI staging, local
+The current build includes an installer under test, the local
 gateway/auth/session foundation, read-only inventory, and read-only OpenZFS
-capability/status inspection. It does **not** yet own target-disk writes, pool
-mutations, shares, production identity, upgrades, or recovery.
+capability/status inspection. The installer writes to a disk only after
+target selection, backup acknowledgment, and a second confirmation. Pool
+mutations, shares, production identity, upgrades, and recovery remain future
+work.
 
 ## Low-end-first constraints
 
@@ -37,14 +39,14 @@ bays, VMs, transcoding, or app workloads.
 
 ## Installation safety boundary
 
-The live/demo image must never create a pool or write a target disk. A future
-installation flow must show stable identity and health, warn about data loss,
-require verified backup acknowledgement, explicit target selection and a second
-confirmation, produce an auditable plan, and provide recovery/config export.
+The installer must never create a pool or write a target disk without stable
+identity and health on display, a data-loss warning, verified backup
+acknowledgement, explicit target selection, a second
+confirmation, an auditable plan, and recovery/config export.
 
 ## Implementation sequence
 
-1. Reproducible Debian validation image and read-only hardware inventory.
+1. Reproducible Debian installer image and read-only hardware inventory.
 2. Gateway, local auth/session, UI serving, and typed read-only API.
 3. Installer planning, health, identity, audit, and recovery contracts.
 4. Disposable VM/loopback safety harness, then OpenZFS/ZFS writes.

@@ -1,0 +1,183 @@
+"""Lightweight tests only: python3 -m unittest discover -s deploy/debian/verification -v"""
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import verify_qemu as v
+
+
+class HarnessTests(unittest.TestCase):
+    def test_prompts_not_early_and_split(self):
+        c, sent = v.Conversation(), []
+        c.feed(b'CoreNAS installer\n', sent.append)
+        self.assertEqual(sent, [])
+        for part in (v.PROMPTS[0][0][:20], v.PROMPTS[0][0][20:]):
+            c.feed(part, sent.append)
+        self.assertEqual(sent, [b'/dev/sda\n'])
+        c.feed(b'\nSelected disk identity:\n/dev/sda 8G QEMU HARDDISK\n', sent.append)
+        c.feed(v.PROMPTS[1][0], sent.append)
+        c.feed(v.PROMPTS[2][0], sent.append)
+        self.assertTrue(c.feed(v.COMPLETE, sent.append))
+        self.assertEqual(sent, [p[1] for p in v.PROMPTS])
+
+    def test_missing_identity(self):
+        c = v.Conversation()
+        c.feed(v.PROMPTS[0][0], lambda _: None)
+        with self.assertRaisesRegex(RuntimeError, 'identity'):
+            c.feed(v.PROMPTS[1][0], lambda _: None)
+
+    def test_out_of_order_never_answers(self):
+        c, sent = v.Conversation(), []
+        c.feed(v.PROMPTS[2][0], sent.append)
+        self.assertFalse(sent)
+        with self.assertRaises(RuntimeError):
+            c.feed(v.COMPLETE, sent.append)
+
+    def test_token_split_and_redacted(self):
+        c = v.Conversation()
+        line = b'CoreNAS first-boot token (store securely, shown once): test-secret\n'
+        c.feed(line[:-4], lambda _: None)
+        self.assertIsNone(c.token)
+        c.feed(line[-4:], lambda _: None)
+        self.assertEqual(c.token, 'test-secret')
+        self.assertNotIn(b'test-secret', v.redact(line))
+
+    def test_commands_disk_only_and_fresh_vars(self):
+        install = v.command('qemu', '/code', '/install-vars', '/scratch', iso='/iso')
+        boot = v.command('qemu', '/code', '/boot-vars', '/scratch', port=8080)
+        self.assertIn('tcg', install)
+        self.assertIn('512', install)
+        self.assertIn('file=/scratch,format=raw,if=ide,index=0,media=disk,serial=CORENAS-VERIFY-DISK', install)
+        self.assertIn('user,model=e1000,hostfwd=tcp:127.0.0.1:8080-:8080', boot)
+        self.assertFalse(any('/iso' in x or '/install-vars' in x or 'cdrom' in x for x in boot))
+        self.assertFalse(any('/dev/' in x or 'kvm' in x for x in install + boot))
+
+    def test_health_rejects_generic_http(self):
+        self.assertFalse(v.health_valid({'ok': True}))
+        h = {'ok': True, 'status': 'read-only-pre-alpha', 'mode': 'pre-alpha-read-only',
+             'checks': {'gateway': 'ok', 'firmwareMode': 'uefi'}, 'identity': {'hostname': 'corenas'}}
+        self.assertTrue(v.health_valid(h))
+        h['checks']['firmwareMode'] = 'bios'
+        self.assertFalse(v.health_valid(h))
+
+    def test_reject_inputs(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / 'real').write_text('input')
+            (p / 'link').symlink_to(p / 'real')
+            with self.assertRaises(ValueError):
+                v.regular(p / 'link')
+            with self.assertRaises(ValueError):
+                v.regular(p)
+
+    def test_preexisting_output_preserved(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(io.StringIO()):
+            p = Path(d)
+            (p / 'keep').write_text('keep')
+            with self.assertRaises(SystemExit):
+                v.main(['--iso', 'none', '--ovmf-code', 'none', '--ovmf-vars', 'none', '--output', d])
+            self.assertEqual((p / 'keep').read_text(), 'keep')
+
+    def test_output_symlink_parent_rejected(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(io.StringIO()):
+            p = Path(d)
+            (p / 'link').symlink_to(p, target_is_directory=True)
+            with self.assertRaises(SystemExit):
+                v.main(['--iso', 'none', '--ovmf-code', 'none', '--ovmf-vars', 'none', '--output', str(p / 'link' / 'out')])
+            self.assertFalse((p / 'out').exists())
+
+    def test_preflight_failure_retains_all_logs(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(io.StringIO()):
+            out = Path(d) / 'evidence'
+            self.assertEqual(v.main(['--iso', '/no-such-iso', '--ovmf-code', 'none', '--ovmf-vars', 'none', '--output', str(out)]), 1)
+            for name in ('serial-install.log', 'serial-boot.log', 'commands.txt', 'result.json', 'invocation.json'):
+                self.assertTrue((out / name).is_file())
+            self.assertFalse(json.loads((out / 'result.json').read_text())['ok'])
+
+    def test_fake_process_prompt_and_cleanup(self):
+        script = "import sys,time; print('Target disk path (for example /dev/sda; no auto-selection): ',end='',flush=True); x=sys.stdin.readline(); print('got='+x,flush=True); time.sleep(60)"
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'serial'
+            with v.VM([sys.executable, '-u', '-c', script], log) as vm:
+                end = time.monotonic() + 5
+                while vm.conversation.stage == 0 and time.monotonic() < end:
+                    vm.pump(True)
+                self.assertEqual(vm.conversation.stage, 1)
+            self.assertIsNotNone(vm.process.poll())
+            self.assertIn(b'Target disk path', log.read_bytes())
+
+    def test_fake_process_secret_redaction_on_exception(self):
+        script = "import sys,time; sys.stdout.write('CoreNAS first-boot token (store securely, shown once): '); sys.stdout.flush(); time.sleep(.1); print('do-not-retain',flush=True); time.sleep(60)"
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'serial'
+            with self.assertRaisesRegex(RuntimeError, 'test failure'):
+                with v.VM([sys.executable, '-u', '-c', script], log) as vm:
+                    end = time.monotonic() + 5
+                    while not vm.conversation.token and time.monotonic() < end:
+                        vm.pump()
+                    self.assertEqual(vm.conversation.token, 'do-not-retain')
+                    raise RuntimeError('test failure')
+            self.assertNotIn(b'do-not-retain', log.read_bytes())
+            self.assertIn(b'[REDACTED]', log.read_bytes())
+            self.assertIsNotNone(vm.process.poll())
+
+    def test_full_orchestration_with_fake_vms(self):
+        import argparse
+        import subprocess
+        calls = []
+        health = {'ok': True, 'status': 'read-only-pre-alpha', 'mode': 'pre-alpha-read-only',
+                  'checks': {'gateway': 'ok', 'firmwareMode': 'uefi'}, 'identity': {'hostname': 'corenas'}}
+        class FakeVM:
+            def __init__(self, cmd, log):
+                calls.append(cmd)
+                self.conversation = v.Conversation()
+                self.conversation.stage = 3
+                self.conversation.token = 'in-memory-only'
+                Path(log).write_text('fake serial\n')
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                pass
+            def pump(self, interact=False):
+                return True
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            iso = root / 'test.iso'
+            iso.write_bytes(b'\0' * 32769 + b'CD001')
+            code, variables = root / 'code.fd', root / 'vars.fd'
+            for f in (code, variables):
+                f.write_bytes(b'_FVH' + b'\0' * 65536)
+            out = root / 'out'
+            out.mkdir()
+            args = argparse.Namespace(iso=iso, ovmf_code=code, ovmf_vars=variables,
+                                      install_timeout=10, boot_timeout=10, port=8080)
+            report = b'UEFI target-initrd.img BOOTX64.EFI vmlinuz installer-initrd.img'
+            with patch.object(v, 'VM', FakeVM), patch.object(v.shutil, 'which', side_effect=lambda x: '/fake/' + x), \
+                 patch.object(v.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, report, b'')), \
+                 patch.object(v, 'digest', return_value='fake-sha256'), \
+                 patch.object(v, 'request', side_effect=[b'<html>CoreNAS</html>', json.dumps(health).encode()]), \
+                 patch.object(v.socket, 'socket'):
+                v.run(args, out)
+            self.assertEqual(len(calls), 2)
+            self.assertFalse(any('test.iso' in arg or 'install-vars' in arg for arg in calls[1]))
+            self.assertEqual((out / 'boot-vars.fd').read_bytes(), variables.read_bytes())
+            self.assertTrue(json.loads((out / 'installer-checks.json').read_text())['erase_prompt_answered'])
+            self.assertNotIn('in-memory-only', (out / 'http-verification.json').read_text())
+            self.assertTrue((out / 'inputs.sha256.json').exists())
+
+    def test_fake_process_early_exit(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RuntimeError):
+                with v.VM([sys.executable, '-c', 'pass'], Path(d) / 'serial') as vm:
+                    for _ in range(50):
+                        vm.pump()
+
+
+if __name__ == '__main__':
+    unittest.main()

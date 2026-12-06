@@ -20,6 +20,7 @@ jobs:
   build-and-release:
     name: Build and publish product pre-alpha ISO
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y busybox cpio dosfstools grub-efi-amd64-bin grub-common linux-image-generic mtools xorriso zstd
+          sudo apt-get install -y busybox cpio dosfstools grub-efi-amd64-bin grub-common linux-image-generic mtools xorriso zstd qemu-system-x86 ovmf
           sudo chmod a+r /boot/vmlinuz-*
 
       - name: Set up Node
@@ -71,24 +72,52 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          iso="deploy/debian/build/release/CoreNAS-demo-$VERSION-amd64.iso"
+          iso="deploy/debian/build/release/CoreNAS-installer-$VERSION-amd64.iso"
           sha="$iso.sha256"
           manifest="$iso.manifest"
           test -f "$iso"
           test ! -e deploy/debian/release
           sha256sum -c "$sha"
-          if grep -Fxq 'mode=inventory-only-demo' "$manifest"; then
-            echo 'Refusing to publish an inventory-only validation artifact.' >&2
-            echo 'A product release needs the installer/storage release contract.' >&2
-            exit 1
-          fi
           grep -Fx 'mode=product-pre-alpha' "$manifest"
           grep -Fx 'disk_policy=installer-safe' "$manifest"
-          grub-file --is-x86_64-efi deploy/debian/build/demo-iso/iso/EFI/BOOT/BOOTX64.EFI
+          grep -Fx 'boot=UEFI' "$manifest"
+          grub-file --is-x86_64-efi deploy/debian/build/installer-iso/iso/EFI/BOOT/BOOTX64.EFI
           xorriso -indev "$iso" -report_el_torito as_mkisofs 2>&1 | grep -Fx -- "-e '/EFI/BOOT/efiboot.img'"
           echo "iso=$iso" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+
+      - name: Verify install and installed boot in QEMU
+        shell: bash
+        env:
+          ISO: ${{ steps.artifact.outputs.iso }}
+        run: |
+          python3 deploy/debian/verification/verify_qemu.py \
+            --iso "$ISO" \
+            --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd \
+            --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd \
+            --output "$RUNNER_TEMP/corenas-qemu-evidence"
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corenas-installer-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/corenas-qemu-evidence/*.log
+            ${{ runner.temp }}/corenas-qemu-evidence/*.json
+            ${{ runner.temp }}/corenas-qemu-evidence/*.txt
+            ${{ runner.temp }}/corenas-qemu-evidence/installed-disk.sha256
+            deploy/debian/build/release/*.sha256
+            deploy/debian/build/release/*.manifest
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Keep publication closed until functional installation and product gates are evidenced.
+      - name: Block release pending functional gates
+        run: |
+          echo "Installer and product functional gates are not yet verified; publication is disabled." >&2
+          exit 1
 
       - name: Publish GitHub pre-release
         shell: bash
@@ -103,11 +132,10 @@ jobs:
           set -euo pipefail
           notes=$(mktemp)
           cat > "$notes" <<EOF
-          CoreNAS $VERSION pre-alpha product image.
+          CoreNAS $VERSION pre-alpha installer image.
 
-          This release is published only after the installer, storage, sharing,
-          health, recovery, and low-end hardware gates pass. It remains pre-alpha
-          and is not a stable release.
+          Artifact checks establish its checksum, manifest and UEFI boot structure;
+          they do not prove installation, appliance functionality or hardware support.
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ISO" "$SHA" "$MANIFEST" --clobber

@@ -46,8 +46,8 @@ Status: **in progress**
 
 - Keep Debian as the only active product base and installer direction.
 - Document the gateway as a working read-only vertical slice, not a placeholder.
-- Label the remaining mock UI surfaces and inventory-only ISO honestly; neither
-  is the feature-complete product, and the ISO must never be published as one.
+- Label the remaining mock UI surfaces honestly; they are not the
+  feature-complete product.
 - Extend CI beyond the web build to run gateway tests, fixture harness tests,
   documentation checks, shell syntax, and non-destructive Debian checks.
 - Keep every release at `0.x.y-pre-alpha.n` until the owner authorizes v1.
@@ -60,28 +60,28 @@ bash -n for scaffold scripts; `deploy/debian/build.sh --check`; `git diff --chec
 **Exit:** CI and local checks distinguish a working read-only foundation from a
 buildable, installable, or feature-complete NAS.
 
-### Now 2: Reproducible Debian validation artifact (not the product)
+### Now 2: Reproducible installer artifact
 
 Status: **in progress**
 
 - Use a disposable Debian build VM, not the Gateway.
-- Produce a UEFI x86_64 live/demo image with the static UI and read-only
-  first-boot hardware discovery. The first artifact is now built and boots in
-  isolated QEMU/OVMF through the CoreNAS initramfs.
+- Produce a UEFI x86_64 installer ISO with the UI, the local gateway, and the
+  installer engine. Target behaviour: the artifact boots in isolated
+  QEMU/OVMF and installs to a selected disk only after the disk-identity
+  display, backup acknowledgment, and second confirmation.
 - Capture input versions, resource measurements, file manifest, and checksums.
-- Keep this temporary validation artifact inventory-only: no partitioning,
-  formatting, pool import/creation, or installation. It is local/CI proof only
-  and must not be published as a product release.
+- Keep the installer out of product releases until the storage, sharing,
+  health, recovery, and low-end gates pass.
 
-**Dependencies:** Now 1; operator-provided Debian live-build/xorriso toolchain;
+**Dependencies:** Now 1; operator-provided Debian build toolchain;
 disposable VM with capacity recorded before build.
 
-**Proof/tests:** build log and manifest; boot in a disposable UEFI VM; verify the
-UI loads, discovery reports CPU/memory/disks/network, and a before/after disk
-inventory shows no storage mutation.
+**Proof/tests:** build log and manifest; UEFI boot in a disposable VM;
+scripted install to a disposable disk image; boot of the installed disk;
+a before/after disk inventory outside the selected target shows no change.
 
-**Exit:** a disposable VM boots the image and inventories hardware without
-modifying any block device.
+**Exit:** a disposable VM boots the installer and installs to an explicitly
+selected disposable disk without touching any other block device.
 
 ### Now 3: Read-only gateway vertical slice
 

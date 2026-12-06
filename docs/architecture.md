@@ -24,7 +24,7 @@ are the baseline.
 | --- | --- | --- |
 | Storage-backed | Old UEFI x86_64, 8 GiB RAM practical minimum, SSD boot, wired Ethernet, directly attached disks | CoreNAS storage profile after safety validation |
 | Preferred mini-server | UEFI x86_64, 12–16 GiB RAM, SSD boot, wired Ethernet | Full storage-backed appliance with conservative services |
-| Constrained lab | 4–8 GiB RAM or unsuitable disk connectivity | UI/gateway-only or read-only demo; not a storage release |
+| Constrained lab | 4–8 GiB RAM or unsuitable disk connectivity | UI/gateway-only profile |
 
 These are practical targets, not compatibility promises. VMs, transcoding, and
 app workloads are disabled by default.
@@ -78,11 +78,11 @@ People, richer shares, jobs, and lifecycle actions remain staged work.
 
 ### Debian base and installer
 
-The image must boot UEFI x86_64 and support a reproducible read-only validation
-mode. The eventual installer is a separate capability: it must discover stable
-disk identity, show a backup warning, require target selection and explicit
-destructive confirmation, create an auditable plan, and provide recovery and
-configuration export. The current ISO does not cross this boundary.
+The installer targets UEFI x86_64; end-to-end installation remains unverified. The installer must keep
+the safety boundary strict: it must discover stable disk identity, show a
+backup warning, require target selection and explicit destructive
+confirmation, create an auditable plan, and provide recovery and
+configuration export.
 
 ### apps/web
 
@@ -145,9 +145,9 @@ npm --prefix services/gateway run test:harness
 node services/gateway/server.mjs
 ```
 
-The gateway defaults to loopback. The Debian ISO workflow is a temporary
-inventory-only validation artifact kept for local/CI boot proof; it is not
-published as a product release and is not the official feature-complete product. Release versioning stays
+The gateway defaults to loopback. Installer ISO builds are pre-alpha
+artifacts; publication is disabled pending functional gates. They are not
+the feature-complete product. Release versioning stays
 `0.x.y-pre-alpha.n` until the owner authorizes v1.
 
 ## Open questions

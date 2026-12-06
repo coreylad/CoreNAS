@@ -60,7 +60,7 @@ jobs:
 
       - name: Check Debian scripts and contract
         run: |
-          bash -n deploy/debian/build.sh deploy/debian/build-demo-iso.sh
+          bash -n deploy/debian/build.sh deploy/debian/build-installer-iso.sh
           bash -n deploy/debian/config/includes.chroot/usr/local/libexec/corenas-hardware-discovery
           deploy/debian/build.sh --check
 

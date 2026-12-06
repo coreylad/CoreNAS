@@ -5,7 +5,7 @@ out_dir=/run/corenas
 out_file="$out_dir/hardware.json"
 mkdir -p "$out_dir"
 
-# Read-only inventory only: no blkdiscard, wipefs, fdisk, zpool, or zfs calls.
+# Read-only discovery: no blkdiscard, wipefs, fdisk, zpool, or zfs calls.
 arch=$(uname -m)
 hostname_value=$(hostname)
 mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
@@ -34,7 +34,6 @@ data = {
     "memoryKiB": int(mem_kib or 0),
     "blockDevices": parse(block_json),
     "networkInterfaces": parse(network_json),
-    "writePolicy": "inventory-only",
 }
 pathlib.Path(out).write_text(json.dumps(data, indent=2) + "\n")
 PY

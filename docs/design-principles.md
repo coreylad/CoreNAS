@@ -15,10 +15,12 @@ truthfulness or data safety for a smoother-looking screen.
 ## Implementation status
 
 These principles describe the target feature-complete pre-alpha product. The
-current build is deliberately read-only: the gateway exposes live inventory and
-fail-closed OpenZFS status, while the inventory-only ISO is a temporary boot
-validation artifact, never a product release. No principle below authorizes a
-disk write, pool mutation, or share creation before the roadmap safety gates pass. Transitional mock UI
+current build is deliberately conservative: the gateway exposes live inventory
+and fail-closed OpenZFS status, and the installer enforces explicit target
+selection, backup acknowledgment, and a second confirmation before any disk
+write. No principle below authorizes a
+pool mutation or share creation before the roadmap safety gates pass.
+Transitional mock UI
 surfaces must be labelled and must never imply that an operation succeeded.
 
 ## 1. Explain before you ask

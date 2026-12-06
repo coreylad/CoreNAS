@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /proc /sys /dev /newroot
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+for module in libahci ahci sd_mod ext4; do
+ [ ! -r /lib/modules/$module.ko ] || insmod /lib/modules/$module.ko 2>/dev/null || true
+done
+root_uuid=
+for arg in $(cat /proc/cmdline); do
+ case "$arg" in root=UUID=*) root_uuid=${arg#root=UUID=} ;; esac
+done
+[ -n "$root_uuid" ] || { echo 'Missing root UUID'; exec sh; }
+rootdev=
+for attempt in 1 2 3 4 5; do
+ mdev -s
+ rootdev=$(blkid -U "$root_uuid" 2>/dev/null || true)
+ [ -z "$rootdev" ] || break
+ sleep 2
+done
+mount -t ext4 "$rootdev" /newroot
+umount /proc
+umount /sys
+umount /dev
+exec switch_root /newroot /sbin/init

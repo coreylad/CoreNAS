@@ -27,7 +27,8 @@ mandatory cloud account.
 
 The repository is pre-alpha and not feature-complete yet. It now includes:
 
-- a Debian UEFI x86_64 inventory/demo ISO workflow for temporary validation;
+- a Debian UEFI x86_64 installer ISO workflow with an explicit-target,
+  double-confirmation installer;
 - a dependency-free local Node gateway serving the built React UI;
 - loopback bootstrap, optional bearer authentication, hashed local config, and
   HttpOnly session cookies;
@@ -36,9 +37,9 @@ The repository is pre-alpha and not feature-complete yet. It now includes:
   safe jobs, and a fixture-only harness.
 
 The missing product gates are deliberate: production identity/CSRF/rotation,
-installer execution, storage mutations, SMB/NFS, users/ACLs, health,
-updates/rollback, recovery, and M72e validation. The inventory-only ISO is a
-local/CI proof artifact, never a product release or feature-complete endpoint.
+end-to-end installation and installed-system boot, storage mutations, SMB/NFS, users/ACLs, health,
+updates/rollback, recovery, and M72e validation. Installer ISO builds are
+local/CI artifacts, not feature-complete product releases.
 
 ## Why
 
@@ -54,7 +55,7 @@ are product constraints.
 
 ## Staged implementation
 
-1. Reproducible validation image with read-only hardware discovery.
+1. Reproducible installer image with read-only hardware discovery.
 2. Gateway/auth/session/UI serving and typed read-only API.
 3. Installer plan, health, stable identity, audit, and recovery contracts.
 4. Disposable VM/loopback safety harness and OpenZFS/ZFS writes.

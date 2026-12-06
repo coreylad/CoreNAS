@@ -1,4 +1,4 @@
-# Minimal live/demo packages. Storage services are deliberately absent.
+# Minimal appliance packages. Storage services are deliberately absent.
 systemd-sysv
 iproute2
 util-linux
