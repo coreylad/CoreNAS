@@ -78,6 +78,8 @@ jobs:
           test -f "$iso"
           test ! -e deploy/debian/release
           sha256sum -c "$sha"
+          # Publish a portable checksum rather than a runner-absolute pathname.
+          (cd "$(dirname "$iso")" && sha256sum "$(basename "$iso")") > "$sha"
           grep -Fx 'mode=product-pre-alpha' "$manifest"
           grep -Fx 'disk_policy=installer-safe' "$manifest"
           grep -Fx 'boot=UEFI' "$manifest"
