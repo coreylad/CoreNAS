@@ -9,7 +9,7 @@ async function withServer(fn) {
   const server = createGateway({
     system: async () => ({ hostname: 'fixture', architecture: 'x86_64' }),
     network: async () => [{ name: 'enp2s0', address: '192.0.2.10', family: 'IPv4' }],
-    disks: async () => [{ id: '/dev/sdb', name: 'sdb', sizeBytes: 3000000000000, type: 'disk', serial: 'fixture-serial' }],
+    disks: async () => [{ id: '/dev/sdb', name: 'sdb', sizeBytes: 3000000000000, type: 'disk', serial: 'fixture-serial', health: { status: 'online', source: 'fixture', readOnly: true } }],
     apiToken: 'test-token',
     configPath: '/tmp/corenas-gateway-test-' + process.pid + '.json',
     bootstrapToken: 'test-bootstrap',
@@ -47,14 +47,23 @@ test('health and read-only inventory endpoints are available', async () => {
 
     const health = await fetch(base + '/api/v1/health', { headers: { authorization: 'Bearer test-token' } });
     assert.equal(health.status, 200);
-    assert.equal((await health.json()).mode, 'pre-alpha-read-only');
+    const healthBody = await health.json();
+    assert.equal(healthBody.mode, 'pre-alpha-read-only');
+    assert.equal(healthBody.checks.diskHealth, 'read-only-contract');
+
+    const identity = await fetch(base + '/api/v1/identity', { headers: { authorization: 'Bearer test-token' } });
+    assert.equal((await identity.json()).identity.hostname, 'fixture');
 
     const headers = { authorization: 'Bearer test-token' };
     const capabilities = await fetch(base + '/api/v1/capabilities', { headers });
-    assert.equal((await capabilities.json()).destructiveOperations, false);
+    const capabilityBody = await capabilities.json();
+    assert.equal(capabilityBody.destructiveOperations, false);
+    assert.equal(capabilityBody.smartProbing, 'disabled');
 
     const disks = await fetch(base + '/api/v1/disks', { headers });
-    assert.equal((await disks.json()).disks[0].serial, 'fixture-serial');
+    const diskBody = await disks.json();
+    assert.equal(diskBody.disks[0].serial, 'fixture-serial');
+    assert.equal(diskBody.disks[0].health.status, 'online');
 
     const storage = await fetch(base + '/api/v1/storage/status', { headers });
     assert.equal((await storage.json()).backend, 'unavailable');

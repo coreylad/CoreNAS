@@ -11,8 +11,13 @@ async function readProc(path) {
 
 export async function collectSystem() {
   const meminfo = await readProc('/proc/meminfo');
+  const machineId = await readProc('/etc/machine-id');
   const memTotal = meminfo.match(/^MemTotal:\s+(\d+)/m)?.[1];
   return {
+    identity: {
+      hostname: os.hostname(),
+      machineId: machineId || null,
+    },
     hostname: os.hostname(),
     platform: os.platform() + ' ' + os.release(),
     architecture: os.arch(),
@@ -34,7 +39,7 @@ export async function collectNetwork() {
 
 export async function collectDisks({ runner = execFileAsync } = {}) {
   try {
-    const { stdout } = await runner('lsblk', ['--json', '--bytes', '--output', 'NAME,PATH,SIZE,TYPE,MODEL,SERIAL,TRAN,ROTA,MOUNTPOINTS'], { timeout: 3000 });
+    const { stdout } = await runner('lsblk', ['--json', '--bytes', '--output', 'NAME,PATH,SIZE,TYPE,MODEL,SERIAL,TRAN,ROTA,STATE,MOUNTPOINTS'], { timeout: 3000 });
     const data = JSON.parse(stdout);
     return (data.blockdevices ?? []).map((disk) => ({
       id: disk.path ?? '/dev/' + disk.name,
@@ -46,6 +51,11 @@ export async function collectDisks({ runner = execFileAsync } = {}) {
       transport: disk.tran?.trim() || null,
       rotational: disk.rota ?? null,
       mountpoints: disk.mountpoints ?? [],
+      health: {
+        status: disk.state?.toLowerCase() === 'running' ? 'online' : 'unknown',
+        source: disk.state ? 'lsblk-state' : 'not-probed',
+        readOnly: true,
+      },
     }));
   } catch {
     return [];

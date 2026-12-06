@@ -97,6 +97,8 @@ management and storage ownership remain.
 - [x] Add a read-only storage service seam that fails closed for mutations.
 - [x] Add OpenZFS capability detection, read-only pool/dataset status,
       import-scan blocking, audit entries, and a fixture-only harness.
+- [x] Add authenticated health and stable host identity endpoints with explicit
+      read-only disk-health semantics.
 - [x] Add bearer-token authentication when configured, otherwise enforce
       loopback-only access.
 - [x] Persist a hashed first-boot admin token and issue HttpOnly session cookies.
@@ -124,7 +126,9 @@ documented local API without exposing credentials or disk mutation.
 - [x] Establish the initial disk, network, and system inventory service seam.
 - [x] Add OpenZFS capability detection and read-only pool/dataset status.
 - [x] Wire live backend status into the Storage view.
-- [ ] Add health, firmware mode, and richer stable disk identity reporting.
+- [x] Add health, stable host identity, and fixture-backed disk health fields;
+      SMART probing remains explicitly disabled.
+- [ ] Add firmware mode and richer stable disk identity reporting.
 - [ ] Define Debian package/service boundaries and disable VMs, transcoding,
       and apps by default.
 - [ ] Define standard migration/import formats without adding an external
@@ -133,8 +137,9 @@ documented local API without exposing credentials or disk mutation.
 **Dependencies:** Now 2 and Now 3; the current gateway slice is not sufficient
 for production installation or storage management.
 
-**Proof/tests:** unit tests with fixture inventories; disposable VM checks;
-M72e inventory capture; migration tests use documented local fixtures only.
+**Proof/tests:** nine gateway/fixture tests; disposable fixture harness;
+health/identity contract assertions; M72e inventory capture remains pending;
+migration tests use documented local fixtures only.
 
 **Exit:** a lab user can inspect a Debian CoreNAS system and its disks without
 any write-capable endpoint enabled.

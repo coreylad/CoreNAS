@@ -143,10 +143,22 @@ export function createGateway({
       if (!requireAuth(req, res)) return;
 
       if (req.method === 'GET' && url.pathname === '/api/v1/health') {
-        return json(res, 200, { ok: true, mode: 'pre-alpha-read-only', version: '0.1.0-prealpha' });
+        const systemStatus = await system();
+        return json(res, 200, {
+          ok: true,
+          status: 'read-only-pre-alpha',
+          mode: 'pre-alpha-read-only',
+          version: '0.1.0-prealpha',
+          identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null },
+          checks: { gateway: 'ok', diskHealth: 'read-only-contract' },
+        });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/identity') {
+        const systemStatus = await system();
+        return json(res, 200, { identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null }, architecture: systemStatus.architecture ?? null, platform: systemStatus.platform ?? null });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/capabilities') {
-        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', storage: 'read-only', installer: 'plan-only', jobs: 'none', destructiveOperations: false });
+        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', identity: 'stable-host-identity', diskHealth: 'lsblk-state-only', smartProbing: 'disabled', storage: 'read-only', installer: 'plan-only', jobs: 'none', destructiveOperations: false });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/session') return json(res, 200, { authenticated: true });
       if (req.method === 'GET' && url.pathname === '/api/v1/system') return json(res, 200, await system());
