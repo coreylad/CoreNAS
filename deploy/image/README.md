@@ -7,9 +7,9 @@ TrueNAS, or ship a gateway backend.
 
 ## Architecture
 
-The recommended first appliance is stock TrueNAS Community Edition plus the
-CoreNAS gateway and web assets. TrueNAS remains responsible for storage and
-recovery. See [the installer architecture decision](../../docs/decisions/0002-installer-architecture.md).
+The primary product direction is a maintained TrueNAS-derived CoreNAS fork;
+the Debian live scaffold is the safe fallback/prototype while that baseline is
+reconstructed. See [the fork baseline decision](../../docs/decisions/0005-truenas-derived-fork-baseline.md).
 
 The public `truenas/scale-build` repository is no longer maintained as a
 current builder, so do not clone it as the image build system. The eventual
