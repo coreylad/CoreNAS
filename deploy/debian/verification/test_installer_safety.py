@@ -18,10 +18,10 @@ lsblk() {
  '-dnro WWN '*) printf '%s\n' "$WWN" ;;
  '-dnro MAJ:MIN '*) echo 8:0 ;;
  '-bdnro SIZE '*) echo 8589934592 ;;
- '--list --noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS '*)
+ '--noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS '*)
  [ "$FAIL_TREE" = 0 ] || return 1
  printf '%s\n' "$TREE" ;;
- '--inverse --list --noheadings --raw --output MAJ:MIN '*) printf '%s\n' "$PARENTS" ;;
+ '--inverse --noheadings --raw --output MAJ:MIN '*) printf '%s\n' "$PARENTS" ;;
  *) return 1 ;;
  esac
 }
