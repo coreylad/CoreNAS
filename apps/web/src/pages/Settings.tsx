@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Card } from '../components/Card';
 import { Icon } from '../components/Icon';
+import type { GatewaySnapshot } from '../data/gateway';
 
 interface SettingsProps {
   theme: 'light' | 'dark';
   onToggleTheme: (theme: 'light' | 'dark') => void;
   onAction: (message: string) => void;
+  gateway: GatewaySnapshot | null;
 }
 
-export function Settings({ theme, onToggleTheme, onAction }: SettingsProps) {
+export function Settings({ theme, onToggleTheme, onAction, gateway }: SettingsProps) {
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [pushAlerts, setPushAlerts] = useState(false);
   const [telemetry, setTelemetry] = useState(false);
@@ -24,6 +26,14 @@ export function Settings({ theme, onToggleTheme, onAction }: SettingsProps) {
       </header>
 
       <div className="settings-grid">
+        {gateway && (
+          <Card title="Gateway capabilities" eyebrow="Live system policy" className="settings-card">
+            <div className="summary-row"><span>Authentication</span><strong>{gateway.capabilities.auth}</strong></div>
+            <div className="summary-row"><span>Storage</span><strong>{gateway.capabilities.storage}</strong></div>
+            <div className="summary-row"><span>Installer</span><strong>{gateway.capabilities.installer}</strong></div>
+            <p className="muted small">Destructive operations are {gateway.capabilities.destructiveOperations ? 'enabled' : 'disabled'}.</p>
+          </Card>
+        )}
         <Card title="Appearance" eyebrow="How CoreNAS looks" className="settings-card">
           <div className="theme-picker" role="group" aria-label="Theme">
             <button type="button" className={`theme-option ${theme === 'light' ? 'is-selected' : ''}`} onClick={() => onToggleTheme('light')}>

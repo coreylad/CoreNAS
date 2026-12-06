@@ -4,9 +4,11 @@ import { pools, storageSummary } from '../data/mock';
 import { Card } from '../components/Card';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import type { GatewaySnapshot } from '../data/gateway';
 
 interface StorageProps {
   onAction: (message: string) => void;
+  gateway: GatewaySnapshot | null;
 }
 
 const layouts = [
@@ -22,7 +24,7 @@ const disks = [
   { id: 'sdd', name: 'Disk 4', detail: 'WDC WD40EFPX · 4 TB · SN 7K2D77', health: 'Good' },
 ];
 
-export function Storage({ onAction }: StorageProps) {
+export function Storage({ onAction, gateway }: StorageProps) {
   const [creating, setCreating] = useState(false);
   const [step, setStep] = useState(1);
   const [name, setName] = useState('tank2');
@@ -54,7 +56,7 @@ export function Storage({ onAction }: StorageProps) {
           <h1>Your pools and datasets.</h1>
           <p className="lede">ZFS underneath, plain language on top. Snapshots and checksums are on by default.</p>
         </div>
-        <button className="button primary" type="button" onClick={() => setCreating(true)}>
+        <button className="button primary" type="button" onClick={() => onAction('Pool creation is disabled until the safety harness exists')} disabled={Boolean(gateway)}>
           <Icon name="plus" size={17} />
           Create pool
         </button>
@@ -66,6 +68,20 @@ export function Storage({ onAction }: StorageProps) {
         <div><span>Free</span><strong>{storageSummary.free}</strong></div>
         <div><span>Pools</span><strong>{storageSummary.pools}</strong></div>
       </div>
+
+      {gateway && (
+        <Card className="dataset-card" title="Detected disks" eyebrow="Read-only hardware inventory" padded={false}>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Path</th><th>Model</th><th>Size</th><th>Transport</th><th>Serial</th></tr></thead>
+              <tbody>{gateway.disks.filter((disk) => disk.type === 'disk').map((disk) => (
+                <tr key={disk.id}><td><code>{disk.id}</code></td><td>{disk.model ?? 'Unknown model'}</td><td>{disk.sizeBytes ? Math.round(disk.sizeBytes / 1e9) + ' GB' : 'Unknown'}</td><td>{disk.transport ?? 'Unknown'}</td><td>{disk.serial ?? 'Unavailable'}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="muted small">Inventory is live; destructive storage actions are disabled.</p>
+        </Card>
+      )}
 
       <div className="storage-grid">
         {pools.map((pool) => (

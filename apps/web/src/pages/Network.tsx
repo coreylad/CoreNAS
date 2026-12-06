@@ -1,12 +1,22 @@
 import { interfaces } from '../data/mock';
 import { Card } from '../components/Card';
 import { Icon } from '../components/Icon';
+import type { GatewaySnapshot } from '../data/gateway';
 
 interface NetworkProps {
   onAction: (message: string) => void;
+  gateway: GatewaySnapshot | null;
 }
 
-export function Network({ onAction }: NetworkProps) {
+export function Network({ onAction, gateway }: NetworkProps) {
+  const liveInterfaces = gateway?.interfaces.map((item) => ({
+    id: item.name + item.address,
+    name: item.name,
+    kind: item.family,
+    address: item.address,
+    state: item.internal ? 'down' as const : 'up' as const,
+    speed: item.cidr ?? 'speed unknown',
+  })) ?? interfaces;
   return (
     <div className="page">
       <header className="page-head">
@@ -22,9 +32,9 @@ export function Network({ onAction }: NetworkProps) {
       </header>
 
       <div className="network-grid">
-        <Card className="interface-card" title="Interfaces" eyebrow={`${interfaces.length} active`} padded={false}>
+        <Card className="interface-card" title="Interfaces" eyebrow={`${liveInterfaces.length} detected`} padded={false}>
           <ul className="interface-list">
-            {interfaces.map((item) => (
+            {liveInterfaces.map((item) => (
               <li key={item.id}>
                 <span className="interface-icon"><Icon name="server" size={19} /></span>
                 <div><strong>{item.name}</strong><span>{item.kind} · {item.speed}</span></div>
@@ -37,7 +47,7 @@ export function Network({ onAction }: NetworkProps) {
           </ul>
         </Card>
 
-        <Card className="network-summary" title="Network" eyebrow="Current setup">
+        <Card className="network-summary" title="Network" eyebrow={gateway ? 'Live gateway data' : 'Prototype data'}>
           <div className="summary-row"><span>Hostname</span><strong>corenas.local</strong></div>
           <div className="summary-row"><span>Gateway</span><strong>192.168.1.1</strong></div>
           <div className="summary-row"><span>DNS</span><strong>192.168.1.1 · 1.1.1.1</strong></div>

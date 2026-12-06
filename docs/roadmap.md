@@ -70,8 +70,9 @@ modifying any block device.
 
 ### Now 3: Read-only gateway vertical slice
 
-Status: **in progress** — local API, auth boundary, and safe capability seam
-implemented; production authentication, persistence, and full UI data coverage remain.
+Status: **in progress** — the gateway now serves the built UI with persistent
+local auth and live read-only system data; production identity/session
+management and storage ownership remain.
 
 - [x] Implement a dependency-free local Node gateway with health, system,
       network, disk, and storage-status endpoints.
@@ -81,11 +82,14 @@ implemented; production authentication, persistence, and full UI data coverage r
 - [x] Add a read-only storage service seam that fails closed for mutations.
 - [x] Add bearer-token authentication when configured, otherwise enforce
       loopback-only access.
+- [x] Persist a hashed first-boot admin token and issue HttpOnly session cookies.
+- [x] Serve the built web app from the gateway process with safe path handling.
 - [x] Expose capabilities and an empty safe job surface so the UI can detect
       read-only/plan-only behavior.
-- [x] Integrate the web UI with the gateway snapshot when the API is available.
-- [ ] Add production authentication/session handling and serve the built web app.
-- [ ] Expand live data coverage beyond the overview connection state.
+- [x] Integrate live network, disk inventory, storage policy, and capability
+      data into the Network, Storage, Settings, and Overview views.
+- [ ] Add production identity/session management, token rotation, and CSRF
+      protection.
 
 **Dependencies:** Now 1; no storage backend is required.
 

@@ -54,11 +54,11 @@ export default function App() {
     <>
       <Shell active={view} onNavigate={navigate} theme={theme} onToggleTheme={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))} gateway={gateway}>
         {view === 'overview' && <Overview onNavigate={navigate} onAction={notify} gateway={gateway} />}
-        {view === 'storage' && <Storage onAction={notify} />}
+        {view === 'storage' && <Storage onAction={notify} gateway={gateway} />}
         {view === 'apps' && <Apps onAction={notify} />}
         {view === 'people' && <People onAction={notify} />}
-        {view === 'network' && <Network onAction={notify} />}
-        {view === 'settings' && <Settings theme={theme} onToggleTheme={setTheme} onAction={notify} />}
+        {view === 'network' && <Network onAction={notify} gateway={gateway} />}
+        {view === 'settings' && <Settings theme={theme} onToggleTheme={setTheme} onAction={notify} gateway={gateway} />}
       </Shell>
 
       <div className={`toast ${toast ? 'is-visible' : ''}`} role="status" aria-live="polite">

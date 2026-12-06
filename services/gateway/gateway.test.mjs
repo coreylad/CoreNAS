@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { unlink } from 'node:fs/promises';
 import { createGateway } from './server.mjs';
 import { planInstallation } from './installer.mjs';
+import { loadConfig, tokenMatches } from './config.mjs';
 
 async function withServer(fn) {
   const server = createGateway({
@@ -9,14 +11,28 @@ async function withServer(fn) {
     network: async () => [{ name: 'enp2s0', address: '192.0.2.10', family: 'IPv4' }],
     disks: async () => [{ id: '/dev/sdb', name: 'sdb', sizeBytes: 3000000000000, type: 'disk', serial: 'fixture-serial' }],
     apiToken: 'test-token',
+    configPath: '/tmp/corenas-gateway-test-' + process.pid + '.json',
+    bootstrapToken: 'test-bootstrap',
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   try { await fn('http://127.0.0.1:' + address.port); }
   finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await unlink('/tmp/corenas-gateway-test-' + process.pid + '.json').catch(() => {});
   }
 }
+
+test('configuration persists a hashed first-boot token', async () => {
+  const path = '/tmp/corenas-config-test-' + process.pid + '.json';
+  const first = loadConfig({ path, bootstrapToken: 'persisted-token' });
+  const second = loadConfig({ path });
+  assert.equal(first.firstBootToken, 'persisted-token');
+  assert.equal(second.firstBootToken, null);
+  assert.equal(tokenMatches('persisted-token', second.config), true);
+  assert.notEqual(second.config.adminTokenHash, 'persisted-token');
+  await unlink(path).catch(() => {});
+});
 
 test('health and read-only inventory endpoints are available', async () => {
   await withServer(async (base) => {
@@ -39,6 +55,21 @@ test('health and read-only inventory endpoints are available', async () => {
 
     const jobs = await fetch(base + '/api/v1/jobs', { headers });
     assert.deepEqual((await jobs.json()).jobs, []);
+  });
+});
+
+test('gateway serves the built UI and loopback bootstrap creates a session', async () => {
+  await withServer(async (base) => {
+    const page = await fetch(base + '/');
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /id="root"/);
+
+    const bootstrap = await fetch(base + '/api/v1/session/bootstrap');
+    assert.equal(bootstrap.status, 200);
+    const sessionCookie = bootstrap.headers.get('set-cookie');
+    assert.ok(sessionCookie);
+    const session = await fetch(base + '/api/v1/session', { headers: { cookie: sessionCookie } });
+    assert.equal(session.status, 200);
   });
 });
 

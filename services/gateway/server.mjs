@@ -1,11 +1,18 @@
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, relative, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { collectDisks, collectNetwork, collectSystem } from './inventory.mjs';
 import { planInstallation } from './installer.mjs';
 import { createReadOnlyStorageService } from './storage.mjs';
+import { loadConfig, tokenMatches } from './config.mjs';
 
 const DEFAULT_HOST = process.env.CORENAS_HOST ?? '127.0.0.1';
 const DEFAULT_PORT = Number(process.env.CORENAS_PORT ?? 8787);
 const API_TOKEN = process.env.CORENAS_API_TOKEN ?? '';
+const DEFAULT_WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../apps/web/dist');
 
 function json(res, status, body, extraHeaders = {}) {
   res.writeHead(status, {
@@ -22,6 +29,39 @@ function isLoopback(address) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
+function parseCookies(header = '') {
+  return Object.fromEntries(header.split(';').map((part) => part.trim().split('=').map(decodeURIComponent)).filter(([key, value]) => key && value));
+}
+
+function cookie(name, value, maxAge = 8 * 60 * 60) {
+  return name + '=' + encodeURIComponent(value) + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + maxAge;
+}
+
+function contentType(path) {
+  if (path.endsWith('.html')) return 'text/html; charset=utf-8';
+  if (path.endsWith('.js')) return 'text/javascript; charset=utf-8';
+  if (path.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (path.endsWith('.svg')) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+async function serveFile(res, webRoot, pathname) {
+  const requested = pathname === '/' ? '/index.html' : pathname;
+  const target = resolve(webRoot, '.' + requested);
+  if (!relative(webRoot, target).startsWith('..') && existsSync(target)) {
+    const data = await readFile(target);
+    res.writeHead(200, { 'content-type': contentType(target), 'cache-control': pathname === '/' ? 'no-cache' : 'public, max-age=3600' });
+    return res.end(data);
+  }
+  if (pathname !== '/' && !pathname.includes('.')) {
+    const data = await readFile(join(webRoot, 'index.html'));
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+    return res.end(data);
+  }
+  res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+  res.end('Not found');
+}
+
 async function body(req) {
   let raw = '';
   for await (const chunk of req) {
@@ -31,45 +71,86 @@ async function body(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
-export function createGateway({ inventory = {}, system = collectSystem, network = collectNetwork, disks = collectDisks, apiToken = API_TOKEN } = {}) {
+export function createGateway({
+  inventory = {},
+  system = collectSystem,
+  network = collectNetwork,
+  disks = collectDisks,
+  apiToken = API_TOKEN,
+  configPath,
+  bootstrapToken,
+  webRoot = DEFAULT_WEB_ROOT,
+} = {}) {
   const storage = createReadOnlyStorageService({ inventory });
-  return http.createServer(async (req, res) => {
-    if (req.method === 'OPTIONS') return json(res, 204, {});
-    if (!req.url?.startsWith('/api/v1/')) return json(res, 404, { error: 'not_found' });
+  const persisted = loadConfig({ path: configPath, bootstrapToken });
+  const sessions = new Map();
+  const configuredToken = apiToken || null;
 
-    const tokenConfigured = apiToken.length > 0;
+  if (persisted.firstBootToken) {
+    console.warn('CoreNAS first-boot token (store securely, shown once): ' + persisted.firstBootToken);
+  }
+
+  function authenticated(req) {
     const supplied = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-    const allowed = tokenConfigured
-      ? supplied === apiToken
-      : isLoopback(req.socket.remoteAddress);
-    if (!allowed) {
-      return json(res, tokenConfigured ? 401 : 403, {
-        error: tokenConfigured ? 'unauthorized' : 'forbidden',
-        message: tokenConfigured ? 'Bearer authentication required' : 'Gateway is loopback-only until authentication is configured',
-      }, tokenConfigured ? { 'www-authenticate': 'Bearer' } : {});
-    }
+    if ((configuredToken && supplied === configuredToken) || tokenMatches(supplied, persisted.config)) return true;
+    const sessionId = parseCookies(req.headers.cookie).corenas_session;
+    return Boolean(sessionId && sessions.has(sessionId));
+  }
+
+  function requireAuth(req, res) {
+    if (authenticated(req)) return true;
+    json(res, configuredToken ? 401 : 403, {
+      error: configuredToken ? 'unauthorized' : 'forbidden',
+      message: configuredToken ? 'Bearer authentication or session required' : 'Session required; bootstrap is loopback-only',
+    }, configuredToken ? { 'www-authenticate': 'Bearer' } : {});
+    return false;
+  }
+
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (req.method === 'OPTIONS') return json(res, 204, {});
 
     try {
-      if (req.method === 'GET' && req.url === '/api/v1/health') {
+      if (url.pathname === '/api/v1/session/bootstrap' && req.method === 'GET') {
+        if (!isLoopback(req.socket.remoteAddress)) return json(res, 403, { error: 'forbidden', message: 'Bootstrap is loopback-only' });
+        const sessionId = randomBytes(24).toString('base64url');
+        sessions.set(sessionId, { createdAt: Date.now(), source: 'loopback-bootstrap' });
+        return json(res, 200, { authenticated: true, mode: 'loopback-bootstrap' }, { 'set-cookie': cookie('corenas_session', sessionId) });
+      }
+      if (url.pathname === '/api/v1/session/login' && req.method === 'POST') {
+        const request = await body(req);
+        if (!tokenMatches(request.token, persisted.config) && (!configuredToken || request.token !== configuredToken)) {
+          return json(res, 401, { error: 'unauthorized', message: 'Invalid bootstrap token' });
+        }
+        const sessionId = randomBytes(24).toString('base64url');
+        sessions.set(sessionId, { createdAt: Date.now(), source: 'token-login' });
+        return json(res, 200, { authenticated: true }, { 'set-cookie': cookie('corenas_session', sessionId) });
+      }
+      if (url.pathname === '/api/v1/session/logout' && req.method === 'POST') {
+        const sessionId = parseCookies(req.headers.cookie).corenas_session;
+        sessions.delete(sessionId);
+        return json(res, 200, { authenticated: false }, { 'set-cookie': cookie('corenas_session', '', 0) });
+      }
+
+      if (!url.pathname.startsWith('/api/v1/')) {
+        return serveFile(res, webRoot, url.pathname);
+      }
+      if (!requireAuth(req, res)) return;
+
+      if (req.method === 'GET' && url.pathname === '/api/v1/health') {
         return json(res, 200, { ok: true, mode: 'pre-alpha-read-only', version: '0.1.0-prealpha' });
       }
-      if (req.method === 'GET' && req.url === '/api/v1/capabilities') {
-        return json(res, 200, {
-          auth: tokenConfigured ? 'bearer' : 'loopback-only',
-          storage: 'read-only',
-          installer: 'plan-only',
-          jobs: 'none',
-          destructiveOperations: false,
-        });
+      if (req.method === 'GET' && url.pathname === '/api/v1/capabilities') {
+        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', storage: 'read-only', installer: 'plan-only', jobs: 'none', destructiveOperations: false });
       }
-      if (req.method === 'GET' && req.url === '/api/v1/system') return json(res, 200, await system());
-      if (req.method === 'GET' && req.url === '/api/v1/network/interfaces') return json(res, 200, { interfaces: await network() });
-      if (req.method === 'GET' && req.url === '/api/v1/disks') return json(res, 200, { disks: await disks() });
-      if (req.method === 'GET' && req.url === '/api/v1/storage/status') return json(res, 200, await storage.getStatus());
-      if (req.method === 'GET' && req.url === '/api/v1/jobs') return json(res, 200, { jobs: [] });
-      if (req.method === 'POST' && req.url === '/api/v1/install/plan') {
-        const request = await body(req);
-        return json(res, 200, planInstallation(request, { disks: await disks() }));
+      if (req.method === 'GET' && url.pathname === '/api/v1/session') return json(res, 200, { authenticated: true });
+      if (req.method === 'GET' && url.pathname === '/api/v1/system') return json(res, 200, await system());
+      if (req.method === 'GET' && url.pathname === '/api/v1/network/interfaces') return json(res, 200, { interfaces: await network() });
+      if (req.method === 'GET' && url.pathname === '/api/v1/disks') return json(res, 200, { disks: await disks() });
+      if (req.method === 'GET' && url.pathname === '/api/v1/storage/status') return json(res, 200, await storage.getStatus());
+      if (req.method === 'GET' && url.pathname === '/api/v1/jobs') return json(res, 200, { jobs: [] });
+      if (req.method === 'POST' && url.pathname === '/api/v1/install/plan') {
+        return json(res, 200, planInstallation(await body(req), { disks: await disks() }));
       }
       return json(res, 404, { error: 'not_found' });
     } catch (error) {
