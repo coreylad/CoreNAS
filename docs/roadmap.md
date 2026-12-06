@@ -8,6 +8,24 @@ constrained lab targets until a lighter backend exists.
 
 The Debian image, installer, runtime, and release process are self-contained.
 
+## Product experience target
+
+The feature-complete pre-alpha product is a local, approachable appliance with
+these user-facing areas:
+
+- guided first boot and administrator setup;
+- Overview with trustworthy health, capacity, alerts, jobs, and service status;
+- Storage with pools, datasets, snapshots, disk health, and recovery actions;
+- Shared folders with clear users, groups, permissions, and protocol status;
+- Apps with a curated catalogue, resource limits, persistent-data visibility,
+  updates, rollback, and removal safeguards;
+- People, Network, Settings, audit, backup, and recovery workflows; and
+- local operation without a mandatory cloud account.
+
+These are product requirements, not current implementation claims. The current
+UI provides the shell plus several live read-only integrations; the remaining
+areas stay staged until their backend and safety tests exist.
+
 ## How to read this roadmap
 
 Every phase has:

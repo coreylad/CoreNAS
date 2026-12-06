@@ -32,6 +32,25 @@ Third-party components retain their own licenses, copyrights, trademarks, and
 attribution requirements. Any reuse or bundled component requires component
 review and appropriate notices.
 
+## Product experience target
+
+CoreNAS aims to make self-hosted storage feel calm and approachable without
+hiding the underlying system. The finished appliance will provide:
+
+- guided first-boot setup and plain-language health summaries;
+- a visual dashboard for storage, shares, people, services, alerts, and jobs;
+- an app catalogue with resource-aware installation, updates, rollback, and
+  clear data locations;
+- simple shared-folder workflows backed by explicit users, groups, and
+  permissions;
+- safe advanced controls for ZFS, networking, backups, snapshots, and recovery;
+  and
+- a complete local appliance experience that works without a cloud account.
+
+This is a product-shape goal, not a claim that those features are implemented
+today. The current build is still a read-only foundation with transitional mock
+surfaces.
+
 ## Current status
 
 **Pre-alpha / active foundation.** The repository currently contains:

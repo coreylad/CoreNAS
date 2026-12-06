@@ -4,6 +4,14 @@ CoreNAS is for the person who bought a mini PC, put drives in it, and wants
 their data to be safe. It is also for the person who knows what `ashift=12`
 means and wants advanced controls to stay out of the way until asked.
 
+## Product feel
+
+CoreNAS should feel friendly, capable, and local: a user can reach a useful
+result quickly, while an administrator can inspect the exact storage and service
+state underneath. Prefer guided workflows, useful defaults, clear status, and
+undo/recovery paths over a wall of infrastructure controls. Never trade away
+truthfulness or data safety for a smoother-looking screen.
+
 ## Implementation status
 
 These principles describe the target feature-complete pre-alpha product. The

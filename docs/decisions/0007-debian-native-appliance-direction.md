@@ -15,6 +15,14 @@ CoreNAS will independently own and validate:
 - upgrades, rollback, recovery, and configuration export; and
 - low-end resource policy and hardware support.
 
+## Product experience target
+
+The finished appliance is intended to be friendly enough for a home user and
+explicit enough for an administrator. It will combine guided first boot, a
+clear dashboard, shared-folder and People workflows, a curated app catalogue,
+visible jobs and alerts, and advanced storage/recovery controls without a
+mandatory cloud account.
+
 ## Current implementation status
 
 The repository is pre-alpha and not feature-complete yet. It now includes:

@@ -50,6 +50,30 @@ app workloads are disabled by default.
              optional migration tooling
 ```
 
+## Product experience contract
+
+The UI is a first-class appliance surface, not a thin status page. The finished
+product should guide a user from first boot to useful storage with minimal
+jargon while keeping every important consequence visible. Its primary areas are
+Overview, Storage, Shared folders, Apps, People, Network, Jobs, and Settings.
+
+The experience contract is:
+
+- first boot creates a local administrator and explains the network path;
+- Overview shows system health, storage capacity, active jobs, alerts, and
+  service status without inventing success;
+- Storage exposes friendly pool/dataset views alongside real technical names;
+- Shared folders and People make users, groups, permissions, and protocol access
+  understandable;
+- Apps are isolated, resource-aware, updateable, and explicit about persistent
+  data;
+- Jobs, updates, backups, snapshots, and recovery remain visible and
+  interruptible where technically safe; and
+- every surface works locally without requiring a hosted account.
+
+The current UI has the shell and several live gateway integrations, while Apps,
+People, richer shares, jobs, and lifecycle actions remain staged work.
+
 ## Components
 
 ### Debian base and installer
