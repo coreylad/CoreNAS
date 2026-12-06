@@ -48,6 +48,10 @@ if [[ "$MODE" == check ]]; then
   exit 0
 fi
 
+if [[ "$MODE" == build ]]; then
+  exec "$ROOT_DIR/deploy/debian/build-demo-iso.sh"
+fi
+
 [[ -f "$ROOT_DIR/apps/web/dist/index.html" ]] || {
   echo 'error: web build missing; run (cd apps/web && npm run build) first' >&2
   exit 1
@@ -64,5 +68,3 @@ if [[ "$MODE" == stage ]]; then
   echo 'ok: no block-device operations performed'
   exit 0
 fi
-
-exec "$ROOT_DIR/deploy/debian/build-demo-iso.sh"
