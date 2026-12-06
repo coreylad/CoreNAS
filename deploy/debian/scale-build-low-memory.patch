@@ -1,0 +1,13 @@
+# Review-only patch for the pinned TS-25.10.8 source tree.
+# Apply only in the isolated fork build tree after the exact baseline is checked out.
+# It is not applied by the manual verification workflow.
+diff --git a/scale_build/checkout.py b/scale_build/checkout.py
+--- a/scale_build/checkout.py
++++ b/scale_build/checkout.py
+@@ -1,2 +1,3 @@
+ import logging
+ import concurrent.futures
++from os import environ
+@@ -7,1 +8,1 @@
+-MAX_THREADS = 10  # number of threads to spin up to checkout/pull github sources
++MAX_THREADS = int(environ.get('SCALE_BUILD_MAX_THREADS', '1'))

@@ -55,6 +55,23 @@ future install flow must show stable disk identity, backup warnings, target
 selection, a second destructive confirmation, an audit plan, and recovery
 options.
 
+## Low-memory build profile
+
+The historical TS-25.10.8 README requires 20 GiB RAM, but its source exposes
+specific avoidable concurrency: `scale_build/checkout.py` uses a 10-thread
+`ThreadPoolExecutor`, while `scale_build/config.py` defaults `PARALLEL_BUILD`
+from CPU count with a floor of eight. The Makefile's default target chains
+checkout, packages, update, and ISO work, making peak memory and disk pressure
+harder to attribute.
+
+CoreNAS therefore defines a provisional serialized profile: 16 GiB total RAM,
+12 GiB available RAM at the gate, 15 GiB free disk, one checkout thread, one
+parallel build, `MAKEFLAGS=-j1`, and `DEB_BUILD_OPTIONS=parallel=1`. This is a
+reasoned target, not a certified requirement: the workflow's bounded 256 MiB
+probe does not replace a full package/ISO reproduction. The next disposable VM
+milestone must capture peak memory and artifacts before lowering the target
+again or claiming the profile is sufficient.
+
 ## Risks and boundaries
 
 - **Storage risk:** a fork can boot while still being unsafe for pools,

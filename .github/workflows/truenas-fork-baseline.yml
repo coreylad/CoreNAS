@@ -8,11 +8,37 @@ on:
         required: true
         default: false
         type: boolean
+      run_memory_probe:
+        description: Run a bounded runner memory probe (no source checkout or build)
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
+  memory-probe:
+    name: Bounded low-memory probe
+    if: ${{ inputs.run_memory_probe == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report runner capacity and bounded allocation
+        shell: bash
+        run: |
+          set -euo pipefail
+          arch=$(uname -m)
+          available_kib=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+          echo "architecture=$arch"
+          echo "mem_available_kib=$available_kib"
+          # 256 MiB allocation checks the probe path only; it is not a build test.
+          python3 - <<'PY'
+          block = bytearray(256 * 1024 * 1024)
+          block[::4096] = b'\1' * (len(block) // 4096)
+          print('bounded_allocation_mib=256')
+          PY
+          echo 'Probe complete: no checkout, package build, ISO build, or disk operation.'
+
   baseline:
     name: Capacity gate and pinned baseline
     runs-on: ubuntu-latest
@@ -21,6 +47,12 @@ jobs:
       SCALE_BUILD_TAG: TS-25.10.8
       SCALE_BUILD_COMMIT: 453acc8fddacf20c82a509a0177730e9479d49af
       RUN_HISTORICAL_CHECKOUT: ${{ inputs.run_historical_checkout }}
+      MAKEFLAGS: -j1
+      DEB_BUILD_OPTIONS: parallel=1
+      PARALLEL_BUILDS: '1'
+      SCALE_BUILD_MAX_THREADS: '1'
+      CMAKE_BUILD_PARALLEL_LEVEL: '1'
+      NINJAFLAGS: -j1
     steps:
       # Deliberately before actions/checkout: capacity must pass before any
       # repository or upstream source checkout occurs.
@@ -33,13 +65,15 @@ jobs:
           mem_total_bytes=$(awk '/^MemTotal:/ {print $2 * 1024}' /proc/meminfo)
           mem_available_bytes=$(awk '/^MemAvailable:/ {print $2 * 1024}' /proc/meminfo)
           disk_bytes=$(df -PB1 "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
-          min_mem=$((20 * 1024 * 1024 * 1024))
+          min_total=$((16 * 1024 * 1024 * 1024))
+          min_available=$((12 * 1024 * 1024 * 1024))
           min_disk=$((15 * 1024 * 1024 * 1024))
           echo "architecture=$arch"
           echo "memory_total_bytes=$mem_total_bytes"
-          echo "memory_available_bytes=$mem_available_bytes required=$min_mem"
+          echo "memory_available_bytes=$mem_available_bytes required=$min_available"
           echo "free_disk_bytes=$disk_bytes required=$min_disk"
-          (( mem_available_bytes >= min_mem )) || { echo 'Fail-closed: runner available RAM is below 20 GiB' >&2; exit 1; }
+          (( mem_total_bytes >= min_total )) || { echo 'Fail-closed: runner total RAM is below 16 GiB' >&2; exit 1; }
+          (( mem_available_bytes >= min_available )) || { echo 'Fail-closed: runner available RAM is below 12 GiB' >&2; exit 1; }
           (( disk_bytes >= min_disk )) || { echo 'Fail-closed: runner free disk is below 15 GiB' >&2; exit 1; }
           echo 'Capacity gate passed; source checkout is now permitted.'
 

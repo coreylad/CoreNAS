@@ -13,6 +13,17 @@ truenas_community_edition:
   detached_signature_url: https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.gpg
   artifact_policy: official external artifact; operator verifies PGP and SHA-256; do not commit or silently download
 
+low_memory_build_profile:
+  total_memory_gib_minimum: 16
+  available_memory_gib_gate: 12
+  free_disk_gib_minimum: 15
+  checkout_threads: 1
+  parallel_builds: 1
+  makeflags: -j1
+  deb_build_options: parallel=1
+  status: provisional; bounded probe only; full package/ISO reproduction remains unverified
+  rationale: historical checkout uses a 10-thread pool and config defaults parallel builds from CPU count; serialize both before measuring again
+
 historical_build_host:
   operating_system: supported Debian release
   python: ">=3.11"

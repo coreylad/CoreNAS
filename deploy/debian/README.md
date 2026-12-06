@@ -66,6 +66,24 @@ The manual workflow [TrueNAS fork baseline](../../.github/workflows/truenas-fork
 
 Full package and ISO reproduction is a later gated step requiring a disposable Debian build VM, pinned inputs, captured logs, and review of licensing, signing, storage, boot, and recovery behavior. Do not run it on the Gateway.
 
+### Low-memory build profile
+
+The historical TS-25.10.8 README asks for 20 GiB RAM, but the source shows two
+concrete concurrency drivers: `scale_build/checkout.py` creates a 10-thread
+checkout pool, and `scale_build/config.py` derives `PARALLEL_BUILD` from CPU
+count (with a floor of eight CPUs). The historical `make` target also chains
+checkout, package, update, and ISO stages in one invocation. CoreNAS's fork
+profile serializes these sources of pressure with one checkout thread,
+`PARALLEL_BUILDS=1`, `MAKEFLAGS=-j1`, `DEB_BUILD_OPTIONS=parallel=1`, and
+related CMake/Ninja limits. A review-only patch is recorded in
+`scale-build-low-memory.patch`.
+
+The manual workflow uses a **provisional 16 GiB total / 12 GiB available RAM**
+gate with the historical 15 GiB free-disk requirement. Its bounded 256 MiB
+probe tests only the runner path; it does not prove a successful package or ISO
+build. The full build remains unverified until the serialized profile runs on
+a disposable build VM with peak memory and artifact results captured.
+
 ## Storage milestones
 
 CoreNAS will eventually own or integrate storage services in stages: first
