@@ -39,9 +39,18 @@ building an image or choosing a pool layout.
 
 ## Image build
 
-Not implemented. The long-term goal is a reproducible image derived from TrueNAS Community Edition with:
+The current non-destructive build scaffold is in [`image/`](image/). Run
+`deploy/image/build.sh --check` to validate the UEFI x86_64 target contract.
+It does not produce an ISO yet and never touches block devices. The recommended
+architecture is documented in
+[`docs/decisions/0002-installer-architecture.md`](../docs/decisions/0002-installer-architecture.md):
+use stock TrueNAS Community Edition as the storage base and add CoreNAS only
+after the gateway exists.
+
+The eventual reproducible image should include:
 
 - The gateway and web UI installed by default.
-- A first-boot wizard that runs before the standard TrueNAS UI.
+- First-boot hardware discovery before any write path is enabled.
+- Explicit disk identity and confirmation before partitioning or pool creation.
 - An upgrade path that preserves upstream configuration.
-- Recovery documentation and signed checksums.
+- Recovery documentation, manifests, and signed checksums.

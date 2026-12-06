@@ -46,7 +46,8 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Phase 4 — CoreNAS image
 
-- [ ] Reproducible image build from TrueNAS Community Edition.
+- [ ] Reproducible integration image/staging build from a pinned TrueNAS Community Edition artifact.
+- [ ] First milestone remains UEFI x86_64, read-only, and non-destructive.
 - [ ] CoreNAS gateway and web UI as the default experience.
 - [ ] Upgrade path that preserves upstream configuration.
 - [ ] Rollback and recovery documentation.
