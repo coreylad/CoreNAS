@@ -21,15 +21,15 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Architecture gate
 
-- [x] Set the product direction: Debian CoreNAS appliance with TrueNAS as an
-      optional adapter/reference path, not a hard dependency.
+- [x] Set the product direction: maintained TrueNAS-derived CoreNAS fork as
+      the primary appliance, with Debian live build as fallback/prototype.
 - [ ] Define a constrained 4–8 GiB UI/gateway-only mode while the lightweight
       storage backend is not ready.
-- [ ] Keep the explicit ownership and installation boundary in [decision 0004](decisions/0004-debian-appliance-direction.md).
+- [ ] Keep the explicit ownership and installation boundary in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
 
 The earlier Debian/CoreNAS versus TrueNAS middleware spike remains useful
-background in [decision 0003](decisions/0003-debian-and-truenas-middleware.md),
-but decision 0004 records the final product direction.
+background in [decision 0003](decisions/0003-debian-and-truenas-middleware.md).
+The final fork baseline and staged milestones are in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
 
 ## Phase 1 — Read-only live connection
 
@@ -62,13 +62,13 @@ but decision 0004 records the final product direction.
 
 **Exit:** a non-expert can go from blank disks to a working share in under 10 minutes.
 
-## Phase 4 — Debian CoreNAS appliance
+## Phase 4 — TrueNAS-derived CoreNAS appliance
 
-- [ ] Reproducible low-end Debian live/demo image staging build for UEFI x86_64.
-- [ ] First artifact boots read-only, inventories hardware, and stages the UI without disk writes.
+- [ ] Pin and reproduce the TS-25.10.8 TrueNAS-derived baseline in a disposable Debian build VM.
+- [ ] Boot the unmodified baseline in a disposable UEFI x86_64 VM before CoreNAS changes.
+- [ ] Add read-only CoreNAS gateway/UI integration and first-boot hardware discovery.
 - [ ] Future installer requires explicit disk identity, backup warning, target selection, and destructive confirmation.
-- [ ] Define a constrained lab mode and evaluate a lightweight backend for 4–8 GiB systems.
-- [ ] CoreNAS gateway and web UI launch as the default experience.
+- [ ] Define a constrained low-end mode for 4–8 GiB systems and disable VMs/transcoding/apps by default.
 - [ ] Upgrade path that preserves upstream configuration.
 - [ ] Rollback and recovery documentation.
 - [ ] Signed releases and checksums.
@@ -86,7 +86,7 @@ but decision 0004 records the final product direction.
 
 ## Non-goals for v1
 
-- Making TrueNAS middleware a boot dependency.
+- Treating the historical public builder as maintained without reconstructing its inputs.
 - A custom filesystem or volume manager.
 - Kubernetes orchestration.
 - A cloud control plane.

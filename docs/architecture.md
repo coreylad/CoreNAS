@@ -4,15 +4,15 @@
 
 CoreNAS should feel like a product, not a control panel. Architecturally that means a clean separation between:
 
-1. **The Debian appliance** — boot, installer, hardware discovery, and the staged storage backend.
-2. **The CoreNAS gateway** — a low-footprint typed service for local appliance APIs and optional upstream adapters.
+1. **The TrueNAS-derived appliance** — boot, installer, ZFS/middleware, services, hardware discovery, and recovery.
+2. **The CoreNAS integration layer** — a low-footprint gateway, first-boot experience, and maintained product policy.
 3. **The CoreNAS web UI** — a focused React application served from the appliance.
 
 The gateway is the only component that talks to storage backends or optional TrueNAS adapters. The browser never receives an upstream credential.
 
 ## Low-end-first product constraint
 
-CoreNAS is an all-in-one Debian appliance targeting low-end x86_64 hardware and mini servers first. The Lenovo
+CoreNAS is an all-in-one TrueNAS-derived appliance targeting low-end x86_64 hardware and mini servers first. The Lenovo
 ThinkCentre M72e is the reference target, not an exceptional edge case. Every
 architecture and UX decision must preserve a low CPU/RAM footprint and remain
 useful without ECC memory, NVMe, hardware RAID, or extra drive bays. Wired
@@ -21,7 +21,7 @@ multiple internal bays must never be assumed.
 
 | Profile | Hardware envelope | Supported ambition |
 | --- | --- | --- |
-| Storage-backed | Old x86_64 with UEFI, 8 GiB RAM practical minimum, SSD boot, wired Ethernet, and enough directly attached disks for the chosen layout | Debian CoreNAS storage backend as it matures; optional TrueNAS adapter where the CPU, firmware, controllers, and disks are supported; read-only first |
+| Storage-backed | Old x86_64 with UEFI, 8 GiB RAM practical minimum, SSD boot, wired Ethernet, and enough directly attached disks for the chosen layout | Maintained TrueNAS-derived appliance where CPU, firmware, controllers, and disks are supported; read-only first |
 | Preferred mini-server | x86_64/UEFI, 12–16 GiB RAM, SSD boot, wired Ethernet, direct disk access | Storage-backed CoreNAS with conservative gateway/UI services; no default VMs, transcoding, or app workloads |
 | Constrained lab | 4–8 GiB RAM and limited or unsuitable storage connectivity | UI/gateway-only or read-only lab mode until a lighter backend exists; not a production storage appliance |
 
@@ -32,13 +32,13 @@ production NAS targets. A future lightweight backend may serve constrained
 mini servers, but CoreNAS must not overpromise stock TrueNAS on hardware it
 cannot safely support.
 
-The product direction and staged ownership boundary are recorded in [decision 0004](decisions/0004-debian-appliance-direction.md).
+The product direction and staged ownership boundary are recorded in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
 
 ## System context
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
-│                    Debian CoreNAS appliance                   │
+│                TrueNAS-derived CoreNAS appliance              │
 │                                                              │
 │  ┌──────────────┐      ┌──────────────────┐                  │
 │  │  CoreNAS Web │─────▶│  CoreNAS Gateway │                  │
@@ -47,7 +47,7 @@ The product direction and staged ownership boundary are recorded in [decision 00
 │                                 │                             │
 │                        ┌────────▼─────────┐                  │
 │                        │ Storage backend  │                  │
-│                        │ staged OpenZFS,  │                  │
+│                        │ OpenZFS, SMB/NFS, │                  │
 │                        │ SMB/NFS, network │                  │
 │                        └──────────────────┘                  │
 │                                 │ optional adapter            │
@@ -81,13 +81,13 @@ Planned responsibilities:
 
 Suggested stack: TypeScript + Fastify (or Go if the image footprint matters more). The contract should be independent of the implementation.
 
-### Storage backend and optional TrueNAS adapter
+### TrueNAS-derived storage platform
 
-- The Debian appliance eventually owns its storage backend and its contract for OpenZFS/ZFS, SMB/NFS, disk lifecycle, upgrades, and recovery.
-- The first milestone is read-only hardware discovery; no storage backend is production-ready yet.
-- TrueNAS Community Edition remains an optional adapter/reference path: use its REST `/api/v2.0` and WebSocket `/websocket` APIs where supported.
-- CoreNAS must not read or write a TrueNAS middleware database directly.
-- Upstream compatibility is explicit: a CoreNAS release declares supported backend and TrueNAS adapter versions.
+- The maintained fork owns the appliance contract for OpenZFS/ZFS, SMB/NFS, disk lifecycle, upgrades, and recovery, while preserving upstream middleware boundaries.
+- The first milestone is read-only hardware discovery; production storage changes remain gated by disposable tests.
+- CoreNAS uses the TrueNAS middleware APIs and package boundaries rather than reading or writing its internal database directly.
+- The Debian live scaffold remains an optional fallback/prototype, not the final storage platform.
+- Upstream compatibility is explicit: each CoreNAS release declares its TrueNAS-derived source and supported hardware versions.
 
 ## API contract sketch
 
