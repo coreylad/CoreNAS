@@ -70,8 +70,8 @@ modifying any block device.
 
 ### Now 3: Read-only gateway vertical slice
 
-Status: **in progress** — local API and safety seam implemented; UI integration,
-authentication, and production serving remain.
+Status: **in progress** — local API, auth boundary, and safe capability seam
+implemented; production authentication, persistence, and full UI data coverage remain.
 
 - [x] Implement a dependency-free local Node gateway with health, system,
       network, disk, and storage-status endpoints.
@@ -79,13 +79,19 @@ authentication, and production serving remain.
 - [x] Add an installer plan endpoint that requires disk identity and backup
       acknowledgment but always returns non-executable, destructive=false.
 - [x] Add a read-only storage service seam that fails closed for mutations.
-- [ ] Choose the long-term runtime and authentication model.
-- [ ] Serve the built web app and define audit/capability states.
+- [x] Add bearer-token authentication when configured, otherwise enforce
+      loopback-only access.
+- [x] Expose capabilities and an empty safe job surface so the UI can detect
+      read-only/plan-only behavior.
+- [x] Integrate the web UI with the gateway snapshot when the API is available.
+- [ ] Add production authentication/session handling and serve the built web app.
+- [ ] Expand live data coverage beyond the overview connection state.
 
 **Dependencies:** Now 1; no storage backend is required.
 
-**Proof/tests:** services/gateway npm test; injected fixture providers; no
-write endpoint, generic shell, partition, format, wipe, or pool operation.
+**Proof/tests:** services/gateway npm test; injected fixture providers; bearer
+401 behavior; capability response; Vite proxy/build; no write endpoint,
+generic shell, partition, format, wipe, or pool operation.
 
 **Exit:** the UI can obtain real read-only system/inventory data through a
 documented local API without exposing credentials or disk mutation.

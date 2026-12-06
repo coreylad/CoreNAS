@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { IconName, ViewId } from '../types';
 import { Icon } from './Icon';
+import type { GatewaySnapshot } from '../data/gateway';
 
 interface NavItem {
   id: ViewId;
@@ -26,9 +27,10 @@ interface ShellProps {
   children: ReactNode;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  gateway: GatewaySnapshot | null;
 }
 
-export function Shell({ active, onNavigate, children, theme, onToggleTheme }: ShellProps) {
+export function Shell({ active, onNavigate, children, theme, onToggleTheme, gateway }: ShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const go = (view: ViewId) => {
@@ -88,8 +90,8 @@ export function Shell({ active, onNavigate, children, theme, onToggleTheme }: Sh
           <div className="system-pill">
             <span className="status-dot" />
             <div>
-              <strong>System healthy</strong>
-              <span>corenas · 12d uptime</span>
+              <strong>{gateway ? 'Gateway connected' : 'Demo data'}</strong>
+              <span>{gateway ? gateway.system.hostname + ' · read-only' : 'Start the gateway for live data'}</span>
             </div>
           </div>
           <div className="user-chip">

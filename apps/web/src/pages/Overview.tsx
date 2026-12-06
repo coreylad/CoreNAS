@@ -3,15 +3,24 @@ import { activities, apps, pools, storageSummary, system } from '../data/mock';
 import { Card } from '../components/Card';
 import { Icon } from '../components/Icon';
 import { Ring } from '../components/Ring';
+import type { GatewaySnapshot } from '../data/gateway';
 
 interface OverviewProps {
   onNavigate: (view: ViewId) => void;
   onAction: (message: string) => void;
+  gateway: GatewaySnapshot | null;
 }
 
-export function Overview({ onNavigate, onAction }: OverviewProps) {
+export function Overview({ onNavigate, onAction, gateway }: OverviewProps) {
   return (
     <div className="page">
+      {gateway && (
+        <div className="notice" role="status">
+          <span className="notice-icon"><Icon name="shield" size={19} /></span>
+          <div><strong>Connected to {gateway.system.hostname}</strong><span>Read-only gateway · destructive operations disabled</span></div>
+        </div>
+      )}
+
       <header className="page-head">
         <div>
           <p className="eyebrow">Friday, 4 December</p>

@@ -8,6 +8,7 @@ import { Apps } from './pages/Apps';
 import { People } from './pages/People';
 import { Network } from './pages/Network';
 import { Settings } from './pages/Settings';
+import { fetchGatewaySnapshot, type GatewaySnapshot } from './data/gateway';
 
 type Theme = 'light' | 'dark';
 
@@ -22,6 +23,7 @@ export default function App() {
   const [view, setView] = useState<ViewId>('overview');
   const [theme, setTheme] = useState<Theme>(readTheme);
   const [toast, setToast] = useState<string | null>(null);
+  const [gateway, setGateway] = useState<GatewaySnapshot | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -30,6 +32,12 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchGatewaySnapshot(controller.signal).then(setGateway).catch(() => setGateway(null));
+    return () => controller.abort();
+  }, []);
 
   const notify = (message: string) => {
     window.clearTimeout(toastTimer.current);
@@ -44,8 +52,8 @@ export default function App() {
 
   return (
     <>
-      <Shell active={view} onNavigate={navigate} theme={theme} onToggleTheme={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}>
-        {view === 'overview' && <Overview onNavigate={navigate} onAction={notify} />}
+      <Shell active={view} onNavigate={navigate} theme={theme} onToggleTheme={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))} gateway={gateway}>
+        {view === 'overview' && <Overview onNavigate={navigate} onAction={notify} gateway={gateway} />}
         {view === 'storage' && <Storage onAction={notify} />}
         {view === 'apps' && <Apps onAction={notify} />}
         {view === 'people' && <People onAction={notify} />}
