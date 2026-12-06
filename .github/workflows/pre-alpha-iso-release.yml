@@ -122,14 +122,8 @@ jobs:
             ${{ runner.temp }}/corenas-qemu-evidence/installed-disk.sha256
             deploy/debian/build/release/*.sha256
             deploy/debian/build/release/*.manifest
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
-
-      # Keep publication closed until functional installation and product gates are evidenced.
-      - name: Block release pending functional gates
-        run: |
-          echo "Installer and product functional gates are not yet verified; publication is disabled." >&2
-          exit 1
 
       - name: Publish GitHub pre-release
         shell: bash
@@ -146,16 +140,20 @@ jobs:
           cat > "$notes" <<EOF
           CoreNAS $VERSION pre-alpha installer image.
 
-          Artifact checks establish its checksum, manifest and UEFI boot structure;
-          they do not prove installation, appliance functionality or hardware support.
+          The installer completed a disposable UEFI VM installation and installed-system
+          boot, including an authenticated gateway health check. This remains pre-alpha;
+          physical hardware, storage sharing, upgrades and recovery are not verified.
           EOF
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ISO" "$SHA" "$MANIFEST" --clobber
-            gh release edit "$TAG" --title "CoreNAS $VERSION (pre-alpha)" --prerelease --notes-file "$notes"
-          else
-            gh release create "$TAG" "$ISO" "$SHA" "$MANIFEST" \
-              --title "CoreNAS $VERSION (pre-alpha)" \
-              --prerelease \
-              --target "$GITHUB_SHA" \
-              --notes-file "$notes"
+          set +e
+          git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null
+          tag_status=$?
+          set -e
+          if [ "$tag_status" -ne 2 ]; then
+            echo "Tag already exists or could not be checked; refusing publication." >&2
+            exit 1
           fi
+          gh release create "$TAG" "$ISO" "$SHA" "$MANIFEST" \
+            --title "CoreNAS $VERSION (pre-alpha)" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --notes-file "$notes"
