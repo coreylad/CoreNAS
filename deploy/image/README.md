@@ -19,6 +19,17 @@ verified detached PGP signature. The repository does not redistribute that
 artifact, silently download it, or auto-import release keys. TrueNAS branding
 and licensing remain upstream boundaries; CoreNAS is separately versioned.
 
+The currently pinned base candidate is TrueNAS SCALE Community Edition
+**25.10.8** (the supplied ISO is approximately 2.3 GB and is intentionally not
+stored here):
+
+- ISO: [`TrueNAS-SCALE-25.10.8.iso`](https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso)
+- SHA-256: `af5c8cea73d6258429aa0cad4b1a30732bd85db36b1ce9ce14a55be8f419d7bc`
+- Detached signature: [`TrueNAS-SCALE-25.10.8.iso.gpg`](https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.gpg)
+
+The operator must supply and verify the corresponding release keyring through
+`TRUENAS_PGP_KEYRING`; the repository does not guess or fetch it.
+
 For an explicit, non-destructive fetch and verification, copy
 `truenas-base.env.example` to a private file and use
 `fetch-truenas-base.sh` with the values from the official download page. The

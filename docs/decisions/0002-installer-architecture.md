@@ -29,6 +29,11 @@ redistribute, or auto-import release keys. TrueNAS branding and licensing
 remain upstream boundaries; CoreNAS is a separately versioned post-install or
 first-boot integration until a supported full build toolchain exists.
 
+The current pinned base candidate is TrueNAS SCALE Community Edition 25.10.8:
+`https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso` with SHA-256 `af5c8cea73d6258429aa0cad4b1a30732bd85db36b1ce9ce14a55be8f419d7bc` and detached signature `https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.gpg`. This is metadata
+only; the ISO is not downloaded, committed, or redistributed by CoreNAS. The
+operator-supplied PGP keyring remains required for verification.
+
 ## Why not a custom Debian/Ubuntu image now?
 
 A custom image would require CoreNAS to own or integrate boot, installer
