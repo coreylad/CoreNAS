@@ -87,6 +87,18 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
 
+      # Candidate for disposable VM testing only; this is not a release.
+      - name: Upload VM test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: corenas-vm-test-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.artifact.outputs.iso }}
+            ${{ steps.artifact.outputs.sha }}
+            ${{ steps.artifact.outputs.manifest }}
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Verify install and installed boot in QEMU
         shell: bash
         env:
