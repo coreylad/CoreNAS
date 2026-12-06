@@ -25,8 +25,9 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
       the primary appliance, with Debian live build as fallback/prototype.
 - [ ] Define a constrained 4–8 GiB UI/gateway-only mode while the lightweight
       storage backend is not ready.
-- [ ] Keep SCALE TS-25.10.8 as the baseline; evaluate CORE 13.3-U1.2 only
-      through the disposable FreeBSD/UEFI/M72e proof gate in decision 0006.
+- [ ] Keep SCALE TS-25.10.8 as the active baseline; evaluate CORE 13.3-U1.2 only
+      through the disposable FreeBSD/UEFI/M72e proof gate in decision 0006 and its
+      metadata-only candidate manifest/workflow. No FreeBSD 13.x runner is configured yet.
 - [ ] Keep the explicit ownership and installation boundary in [decision 0005](decisions/0005-truenas-derived-fork-baseline.md).
 
 The earlier Debian/CoreNAS versus TrueNAS middleware spike remains useful

@@ -1,0 +1,96 @@
+name: TrueNAS CORE candidate baseline (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_historical_checkout:
+        description: Verify and shallow-check out the pinned historical core-build tag (no package or ISO build)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: FreeBSD 13.x capacity gate and pinned CORE baseline
+    # The labels are intentionally specific: this must not land on a Linux runner.
+    runs-on: [self-hosted, freebsd, freebsd-13, x86_64]
+    env:
+      CORE_BUILD_REPOSITORY: https://github.com/truenas/core-build.git
+      CORE_BUILD_TAG: TN-13.3-U1.2
+      CORE_BUILD_COMMIT: f1e079cdfb9845a562b59f131f4a70aeda215bbe
+      RUN_HISTORICAL_CHECKOUT: ${{ inputs.run_historical_checkout }}
+    steps:
+      # No actions/checkout occurs before this gate. It uses only uname/sysctl/df
+      # and does not probe or modify block devices.
+      - name: Gate FreeBSD runner, architecture, memory, and free disk
+        shell: sh
+        run: |
+          set -eu
+          os=$(uname -s)
+          arch=$(uname -m)
+          release=$(uname -r)
+          [ "$os" = "FreeBSD" ] || { echo "Fail-closed: expected FreeBSD, got $os" >&2; exit 1; }
+          case "$release" in
+            13.*) ;;
+            *) echo "Fail-closed: expected FreeBSD 13.x, got $release" >&2; exit 1 ;;
+          esac
+          [ "$arch" = "amd64" ] || { echo "Fail-closed: expected amd64, got $arch" >&2; exit 1; }
+
+          ram_bytes=$(sysctl -n hw.physmem)
+          swap_kib=$(swapinfo -k | awk 'NR > 1 {sum += $2} END {print sum + 0}')
+          swap_bytes=$((swap_kib * 1024))
+          total_bytes=$((ram_bytes + swap_bytes))
+          min_memory=$((16 * 1024 * 1024 * 1024))
+          free_kib=$(df -k "$GITHUB_WORKSPACE" | awk 'NR == 2 {print $4}')
+          free_bytes=$((free_kib * 1024))
+          min_disk=$((80 * 1024 * 1024 * 1024))
+
+          echo "os=$os"
+          echo "release=$release"
+          echo "architecture=$arch"
+          echo "physical_memory_bytes=$ram_bytes"
+          echo "swap_bytes=$swap_bytes"
+          echo "memory_plus_swap_bytes=$total_bytes required=$min_memory"
+          echo "free_disk_bytes=$free_bytes required=$min_disk"
+          [ "$total_bytes" -ge "$min_memory" ] || {
+            echo "Fail-closed: FreeBSD runner has less than 16 GiB RAM plus swap" >&2
+            exit 1
+          }
+          [ "$free_bytes" -ge "$min_disk" ] || {
+            echo "Fail-closed: runner free disk is below 80 GiB" >&2
+            exit 1
+          }
+          echo "Capacity gate passed; source checkout is now permitted."
+
+      - name: Verify pinned CORE tag and commit
+        shell: sh
+        run: |
+          set -eu
+          actual=$(git ls-remote "$CORE_BUILD_REPOSITORY" "refs/tags/$CORE_BUILD_TAG^{}" | awk '{print $1}')
+          [ "$actual" = "$CORE_BUILD_COMMIT" ] || {
+            echo "Pinned tag mismatch: $CORE_BUILD_TAG resolved to $actual, expected $CORE_BUILD_COMMIT" >&2
+            exit 1
+          }
+          echo "Verified $CORE_BUILD_TAG at $CORE_BUILD_COMMIT"
+
+      - name: Optional historical checkout (no build)
+        if: ${{ inputs.run_historical_checkout == true }}
+        shell: sh
+        run: |
+          set -eu
+          mkdir -p build
+          git clone --depth 1 --branch "$CORE_BUILD_TAG" "$CORE_BUILD_REPOSITORY" build/core-build
+          actual=$(git -C build/core-build rev-parse HEAD)
+          [ "$actual" = "$CORE_BUILD_COMMIT" ] || {
+            echo "Checkout mismatch: got $actual, expected $CORE_BUILD_COMMIT" >&2
+            exit 1
+          }
+          echo "Historical checkout verified; package and ISO build intentionally not run."
+
+      - name: Boundary report
+        shell: sh
+        run: |
+          echo "No package build, ISO build, installer execution, or block-device operation is performed."

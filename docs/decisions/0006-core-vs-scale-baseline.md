@@ -56,6 +56,10 @@ would own security response, driver fixes, ports updates, boot maintenance,
 upgrade tooling, and recovery beyond the final upstream release. A fork may be
 technically possible while becoming operationally stranded.
 
+## Candidate manifest and verification boundary
+
+The conditional CORE baseline is recorded in [`deploy/debian/truenas-core-baseline.yaml`](../../deploy/debian/truenas-core-baseline.yaml). The manual workflow [`TrueNAS CORE candidate baseline`](../../.github/workflows/truenas-core-baseline.yml) is restricted to labelled self-hosted FreeBSD 13.x amd64 runners. It checks FreeBSD 13.x, amd64, at least 16 GiB of physical RAM plus swap, and at least 80 GiB free filesystem space before any source checkout. It then verifies the exact tag/commit and, only when requested, performs a shallow checkout; it never runs the historical make targets, builds packages or an ISO, or accesses block devices. No matching runner is configured yet. SCALE TS-25.10.8 remains the active baseline and is not changed by this candidate.
+
 ## Recommendation
 
 Keep the current SCALE TS-25.10.8 baseline. Do not silently switch the
