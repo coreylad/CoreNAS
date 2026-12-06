@@ -1,49 +1,62 @@
-<div align="center">
-
-<img src="assets/logo.svg" width="96" height="96" alt="CoreNAS logo" />
-
 # CoreNAS
 
 **A calmer NAS.**
 
-An independent, low-end-first Debian NAS appliance project with a human-first
-web UI and a safety-first installer roadmap.
+CoreNAS is an independent, low-end-first Debian NAS appliance project with a
+human-first web UI, a local gateway, and a safety-first path to storage
+ownership.
 
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-f59e0b)](#status)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0f766e)](LICENSE)
 
-</div>
-
 > CoreNAS is independent software. It is not affiliated with, endorsed by,
 > sponsored by, or supported by iXsystems, TrueNAS, or HexOS.
 
-## What CoreNAS is
+## Product target
 
 CoreNAS is intended to become a complete, all-in-one **Debian-based NAS
 appliance** for older x86_64 mini servers and low-end hardware. CoreNAS owns
 the product contract: boot and installer safety, disk discovery, storage
 lifecycle, OpenZFS/ZFS integration, SMB/NFS, upgrades, recovery, and the
-gateway/UI. These capabilities are staged; the current repository is not a
-production NAS.
+gateway/UI.
 
-The product target is a **feature-complete pre-alpha Debian NAS appliance**,
-not an inventory viewer. Feature-complete means a real installer, storage
-backend, pool/dataset/snapshot lifecycle, SMB/NFS sharing, users and
-permissions, health and disk replacement paths, updates, rollback, recovery,
-and a functioning gateway/UI on the supported low-end profile. The
-inventory-only ISO is a temporary boot and safety-validation artifact, not the
-official product endpoint. Feature-complete still remains pre-alpha until the
-owner explicitly authorizes a v1 release.
+The target is a **feature-complete pre-alpha Debian NAS appliance**, not an
+inventory viewer. Feature-complete means a real installer, storage backend,
+pool/dataset/snapshot lifecycle, SMB/NFS sharing, users and permissions, health
+and disk replacement paths, updates, rollback, recovery, and a functioning gateway/UI on the supported low-end profile. The current repository is not yet
+that finished product: writes, shares, upgrades, and recovery remain gated.
+The inventory-only ISO is a temporary boot and safety-validation artifact, not
+the product endpoint. Everything remains pre-alpha until Corey explicitly
+authorizes a v1 release.
 
-TrueNAS SCALE and CORE, their public source repositories, middleware, build
-systems, and release artifacts are optional research, compatibility, migration,
-and interoperability inputs only. They are not CoreNAS's base OS, installer
-dependency, or active product baseline. CoreNAS does not redistribute TrueNAS
-ISOs or present upstream components as CoreNAS.
+TrueNAS SCALE and CORE are optional research, compatibility, migration, and
+interoperability inputs only. They are not CoreNAS's base OS, installer
+dependency, or runtime baseline. CoreNAS does not redistribute TrueNAS ISOs or
+present upstream components as CoreNAS.
 
 Upstream components retain their own licenses, copyrights, trademarks, and
 attribution requirements. Any reuse or bundled component requires component
 review and appropriate notices. Nothing here is a legal conclusion.
+
+## Current status
+
+**Pre-alpha / active foundation.** The repository currently contains:
+
+- a React + Vite UI with live Overview, Network, Storage, and Settings data from
+  the local gateway; remaining pages may still use clearly transitional mock
+  surfaces;
+- a dependency-free Node gateway that serves the built UI and read-only API;
+- loopback bootstrap plus optional bearer-token authentication, hashed local
+configuration, and HttpOnly session cookies;
+- fail-closed OpenZFS capability, pool/dataset status, import inspection, audit,
+and safe-job seams, with fixture-backed tests;
+- a UEFI x86_64 Debian inventory/demo ISO workflow published only as a GitHub
+  pre-alpha release artifact; and
+- roadmap and safety contracts for the installer, storage writes, SMB/NFS,
+updates, rollback, recovery, and M72e validation.
+
+No current command is a production installer or safe pool-creation workflow.
+The gateway deliberately exposes no generic shell and no target-disk writes.
 
 ## Low-end-first target
 
@@ -58,55 +71,68 @@ prioritizes:
 
 VMs, transcoding, and app workloads are not enabled by default. Systems with
 4–8 GiB RAM or unsuitable disk connectivity remain constrained lab or
-UI/gateway targets until a lighter storage profile is proven.
+gateway-only targets until a lighter storage profile is proven.
 
-## Current status
+## Run the UI and gateway
 
-**Pre-alpha / design and foundation phase.** The repository currently contains:
-
-- a working React + Vite UI prototype using mock data;
-- a Debian live/demo installer scaffold for UEFI x86_64 hardware inventory;
-- a gateway/API placeholder, not a production backend;
-- architecture, hardware, ownership, and destructive-action safety documents; and
-- research-only TrueNAS metadata and manual verification workflows.
-
-Do not install this on a system with data you care about. No current command is a
-production installer, storage backend, or safe pool-creation workflow.
-
-## UI prototype
+Build the web bundle:
 
 ```bash
-cd apps/web
-npm install
-npm run dev
+npm --prefix apps/web ci
+npm --prefix apps/web run build
 ```
 
-The prototype uses mock system, storage, apps, people, network, and activity
-data. It does not touch disks or a real pool.
+Run the gateway (it serves the built UI when the bundle exists):
 
-## Debian appliance roadmap
+```bash
+npm --prefix services/gateway test
+npm --prefix services/gateway run test:harness
+node services/gateway/server.mjs
+```
 
-1. Make the Debian live/demo image reproducible and bootable in disposable UEFI
-   x86_64 environments.
-2. Add read-only first-boot hardware and disk discovery plus the CoreNAS gateway.
-3. Define and test the installer boundary: stable disk identity, backup warning,
-   target selection, explicit destructive confirmation, and recovery export.
-4. Implement storage ownership in stages: OpenZFS/ZFS, SMB/NFS, disk lifecycle,
-   upgrades, rollback, and recovery.
+The default bind is `127.0.0.1:8787`. Set `CORENAS_HOST`,
+`CORENAS_PORT`, `CORENAS_API_TOKEN`, or `CORENAS_CONFIG_PATH` for a
+local test environment. The default mode is deliberately read-only.
+
+For UI-only work, `npm --prefix apps/web run dev` uses the Vite development
+server and its local API proxy.
+
+## Debian validation image
+
+The active image path is `deploy/debian`. Its current ISO is a temporary
+inventory-only validation artifact: UEFI x86_64 boot, static UI/demo access,
+read-only hardware discovery, and no partitioning, formatting, wiping, pool
+creation, or installation. The workflow uploads ISO, manifest, and checksum
+files to a GitHub **pre-alpha release**; binaries are not committed to the
+repository. No release may use a stable or v1 version until explicitly
+authorized.
+
+`deploy/debian/build.sh --check` is safe and CI-friendly. Image builds run
+only through explicit workflow/local commands and write to ignored build output.
+They do not touch target disks.
+
+## Roadmap
+
+1. Keep the validation image and gateway contracts reproducible.
+2. Complete read-only health, identity, installer planning, audit, and recovery
+   contracts.
+3. Build a disposable VM/loopback safety harness before enabling any write.
+4. Implement OpenZFS/ZFS, SMB/NFS, users/permissions, disk lifecycle, updates,
+   rollback, and recovery in independently tested stages.
 5. Validate the M72e and other low-end hardware before any production claim.
 
 See [docs/roadmap.md](docs/roadmap.md) and
-[docs/decisions/0007-debian-native-appliance-direction.md](docs/decisions/0007-debian-native-appliance-direction.md).
+[decision 0007](docs/decisions/0007-debian-native-appliance-direction.md).
 
 ## Repository layout
 
 ```text
 .
-├── apps/web/              # React + Vite UI prototype
-├── services/gateway/      # gateway/API placeholder
-├── deploy/debian/         # Debian live/demo and installer scaffolding
-├── deploy/image/          # legacy/reference image notes and guards
-├── docs/                  # architecture, decisions, roadmap, and hardware notes
+├── apps/web/              # React + Vite UI
+├── services/gateway/      # local API, auth/session, read-only adapters
+├── deploy/debian/         # Debian validation image and future installer
+├── deploy/image/          # legacy/reference TrueNAS research notes
+├── docs/                  # architecture, decisions, roadmap, hardware notes
 ├── assets/                # brand assets
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md
@@ -116,26 +142,19 @@ See [docs/roadmap.md](docs/roadmap.md) and
 
 ## Design principles
 
-1. **Explain before you ask.** Make consequences clear before every choice.
-2. **Defaults are a feature.** Keep advanced controls one layer deeper.
-3. **Never hide the ZFS.** Show real pool, dataset, and snapshot names.
-4. **Destructive actions are conversations.** Require identity, backup warning,
-   target selection, and explicit confirmation.
-5. **Progress is visible.** Long jobs have a status and a clear next step.
-6. **Accessible by default.** Support keyboard paths, focus, contrast, and
-   reduced motion.
-7. **No lock-in.** Export configuration, use standard protocols, and document
-   the exit path.
+1. Explain consequences before every choice.
+2. Keep advanced controls one layer deeper.
+3. Show real pool, dataset, and snapshot names.
+4. Require identity, backup warning, target selection, and explicit confirmation
+   before destructive work.
+5. Make long jobs and recovery state visible.
+6. Support keyboard use, focus, contrast, and reduced motion.
+7. Use standard protocols and document the exit path.
 
-## Contributing
+## Contributing and security
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Useful areas include Debian
-image/installer work, low-end UEFI hardware testing, storage safety and
-recovery, gateway/API contracts, UX, and accessibility.
-
-## Security
-
-Please do not open public issues for security problems. See [SECURITY.md](SECURITY.md).
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities through
+[SECURITY.md](SECURITY.md), not public issues.
 
 ## License
 

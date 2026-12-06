@@ -1,57 +1,60 @@
 # Deployment notes
 
-The prototype is a static web app. Nothing here is production-ready yet.
+CoreNAS is a Debian-native pre-alpha appliance in active development. The
+current deployment artifacts prove boot, UI, gateway, and read-only inventory
+contracts; they are not yet a production installer or storage release.
 
-## Local
-
-```bash
-cd apps/web
-npm install
-npm run dev
-```
-
-## Static build
+## Local UI and gateway
 
 ```bash
-cd apps/web
-npm run build
-# serve dist/ with any static server
+npm --prefix apps/web ci
+npm --prefix apps/web run build
+npm --prefix services/gateway test
+node services/gateway/server.mjs
 ```
 
-## Planned appliance layout
+The gateway serves the built UI and local API on `127.0.0.1:8787` by default.
+It exposes session/bootstrap or configured bearer authentication and fail-closed
+read-only capabilities. See [services/gateway/README.md](../services/gateway/README.md).
+
+## Intended appliance layout
 
 ```text
 /opt/corenas/
-├── gateway/             # CoreNAS gateway binary or bundle
+├── gateway/             # CoreNAS gateway bundle
 ├── web/                 # built static UI
-└── config/
-    └── truenas.key      # root-owned, mode 0600
+└── config/              # root-owned CoreNAS configuration
 
 /etc/systemd/system/corenas-gateway.service
 ```
 
-The gateway should bind to `127.0.0.1:8787`; a reverse proxy handles TLS and exposes the UI on the LAN. The TrueNAS API key must never be served to the browser.
+A future LAN deployment needs an explicit reverse-proxy/TLS decision. The
+browser must never receive a storage or upstream API credential.
 
-For the current low-power hardware target, see the [Lenovo ThinkCentre M72e
-target profile](../docs/deployment/lenovo-thinkcentre-m72e.md). It is a
-planning profile only; collect the target's exact hardware inventory before
-building an image or choosing a pool layout.
+## Debian validation image
 
-## Image build
+The active image path is [`debian/`](debian/). Run:
 
-The current non-destructive build scaffold is in [`image/`](image/). Run
-`deploy/image/build.sh --check` to validate the UEFI x86_64 target contract.
-It does not produce an ISO yet and never touches block devices. The recommended
-architecture is documented in
-[`docs/decisions/0002-installer-architecture.md`](../docs/decisions/0002-installer-architecture.md):
-use the Debian-native CoreNAS appliance as the storage base; keep TrueNAS
-as an optional compatibility and migration reference
-after the gateway exists.
+```bash
+deploy/debian/build.sh --check
+deploy/debian/build.sh --stage
+```
 
-The eventual reproducible image should include:
+The explicit ISO build produces a temporary UEFI x86_64 inventory/demo image
+under ignored build output. The GitHub workflow uploads the ISO, manifest, and
+SHA-256 file to a pre-alpha release; no binary belongs in the repository. The
+image intentionally has no partitioner, OpenZFS/ZFS write path, SMB/NFS,
+installer, or recovery implementation.
 
-- The gateway and web UI installed by default.
-- First-boot hardware discovery before any write path is enabled.
-- Explicit disk identity and confirmation before partitioning or pool creation.
-- An upgrade path that preserves upstream configuration.
-- Recovery documentation, manifests, and signed checksums.
+No image command touches a target disk. A release must include its inputs,
+manifest, checksum, architecture, and the explicit pre-alpha/demo limitation.
+
+## Legacy/reference image notes
+
+[`image/`](image/) records historical TrueNAS metadata and safe verification
+helpers only. TrueNAS SCALE/CORE source, middleware, ISO, and build systems are
+not CoreNAS dependencies. The product is not a TrueNAS product and does not
+redistribute upstream release artifacts.
+
+See the [M72e target profile](../docs/deployment/lenovo-thinkcentre-m72e.md),
+[roadmap](../docs/roadmap.md), and [Debian-native decision](../docs/decisions/0007-debian-native-appliance-direction.md).

@@ -1,57 +1,62 @@
 # Optional TrueNAS compatibility notes
 
-CoreNAS is a Debian-native appliance. This document records an optional API,
-compatibility, and migration adapter; TrueNAS is not a CoreNAS runtime or
-installer dependency.
+CoreNAS is an independent Debian-native appliance. This document records
+optional API, compatibility, and migration notes only. TrueNAS is not a
+CoreNAS runtime, installer, or build dependency, and CoreNAS is not a TrueNAS
+product.
 
-## API surfaces
+The current CoreNAS gateway uses local auth/session and read-only services. No
+TrueNAS credential is required for normal development or operation. If a future
+adapter is added, it must be isolated behind capabilities, keep credentials
+server-side, and never replace the Debian storage contract.
+
+## Candidate API surfaces
 
 ### REST
 
 - Base: `https://<host>/api/v2.0`
 - Auth: `Authorization: Bearer <api-key>` for API keys; session cookies for the web UI.
-- Useful endpoints:
-  - `system/info`
-  - `system/health`
-  - `pool`
-  - `pool/dataset`
-  - `sharing/smb`
-  - `sharing/nfs`
-  - `user`
-  - `group`
-  - `app`
-  - `network/interface`
-  - `core/get_jobs`
-  - `core/get_job`
-  - `alert/list`
+- Useful research endpoints include `system/info`, `system/health`,
+  `pool`, `pool/dataset`, `sharing/smb`, `sharing/nfs`, `user`,
+  `group`, `network/interface`, `core/get_jobs`, `core/get_job`, and
+  `alert/list`.
 
 ### WebSocket JSON-RPC
 
 - URL: `wss://<host>/websocket`
-- Used for real-time events and job progress.
-- Authentication is a JSON-RPC `auth.login` call, or an API key depending on version.
-- Event subscription examples: `collection_update`, `job`, `alert`.
+- Candidate source for events and job progress.
+- Authentication and event names vary by release and must be probed, not
+  assumed.
 
-## Version compatibility
+## Compatibility policy
 
-TrueNAS API and app schemas change between major releases. CoreNAS will declare a compatibility matrix per release:
+TrueNAS API and app schemas change between major releases. A future adapter
+must publish a tested matrix per CoreNAS release and probe capabilities at
+startup. It must degrade gracefully when a capability is absent.
 
-| CoreNAS | TrueNAS Community Edition | Notes |
+| CoreNAS | TrueNAS Community Edition | Status |
 | --- | --- | --- |
-| 0.1.x | 25.04+ (planned) | Read-only dashboard |
+| 0.x pre-alpha | None required | Research/migration adapter not yet a product dependency |
 
-Do not assume an endpoint exists. Probe capabilities at startup and degrade the UI gracefully.
+Do not label a TrueNAS host as a supported CoreNAS appliance without a separate
+hardware, API, security, and recovery test record.
 
 ## Authentication and secrets
 
-- The gateway stores the TrueNAS API key in a root-owned file (`0600`), never in the browser.
-- The browser receives a CoreNAS session, not the upstream key.
-- Future: OIDC / passkeys for CoreNAS login; TrueNAS remains the source of truth for local users.
-- API keys should be scoped to the minimum required role. Read-only mode uses a read-only key.
+- CoreNAS local sessions and bearer tokens are documented in
+  [the gateway README](../services/gateway/README.md).
+- A future upstream API key must be stored server-side with restrictive
+  permissions and never sent to the browser or committed.
+- Scope any upstream credential to the minimum read-only capability first.
+- OIDC/passkeys and durable roles are CoreNAS roadmap work, not supplied by
+  this research note.
 
 ## Jobs and mutations
 
-TrueNAS mutations often return a job ID. CoreNAS normalizes them:
+TrueNAS mutations may return a job ID. If an adapter is ever implemented, it
+must normalize jobs behind CoreNAS capability checks and preserve the same
+confirmation, audit, and recovery contract as native Debian services. This
+example is documentation only, not a current endpoint:
 
 ```json
 {
@@ -59,29 +64,26 @@ TrueNAS mutations often return a job ID. CoreNAS normalizes them:
   "kind": "pool.create",
   "state": "running",
   "progress": 42,
-  "message": "Creating vdev",
-  "startedAt": "2026-12-04T22:00:00Z",
-  "links": { "self": "/api/v1/jobs/corenas-job-123" }
+  "message": "Creating vdev"
 }
 ```
 
-The UI must not poll aggressively. Prefer WebSocket events with a slow REST fallback.
+The current CoreNAS `/api/v1/jobs` surface is empty/read-only and does not
+proxy TrueNAS jobs.
 
-## Things to verify on real hardware
+## Research checklist
 
-- [ ] REST vs WebSocket coverage for pool creation and dataset deletion.
-- [ ] How job progress is reported for long scrubs and replications.
-- [ ] Whether app installs can be fully driven through the API.
-- [ ] API key permissions for read-only vs admin.
-- [ ] Behavior when the middleware is starting or degraded.
+- [ ] REST/WebSocket coverage for the required read-only state.
+- [ ] Job progress, failure, cancellation, and reboot behavior.
+- [ ] API-key permissions for read-only versus admin operations.
 - [ ] TLS certificate handling for local access.
-- [ ] Upgrade events and API compatibility across releases.
+- [ ] Version skew and middleware-startup behavior.
+- [ ] Migration import/export and recovery evidence.
+- [ ] Licensing, attribution, trademark, and security-maintenance review.
 
-## Upstream contribution policy
+## Boundary
 
-If CoreNAS needs a capability TrueNAS does not expose:
-
-1. Check the upstream API and issue tracker.
-2. Open a focused upstream feature request.
-3. If a workaround is unavoidable, isolate it behind a documented adapter and a feature flag.
-4. Never ship a silent shell command as a substitute for an API.
+Never ship a silent shell command as a substitute for an upstream API. If CoreNAS
+needs a capability TrueNAS does not expose, isolate the workaround behind a
+feature flag and document why it cannot be native. Normal Debian development
+must not clone, build, or download TrueNAS artifacts.

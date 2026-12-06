@@ -1,52 +1,41 @@
-# 0001 — Gateway runtime: TypeScript or Go?
+# 0001 — Gateway runtime
 
-- **Status:** proposed
-- **Date:** 2026-12-04
+- **Status:** accepted and implemented as a foundation; revisit after footprint measurements
+- **Date:** 2026-12-04 (updated 2026-12-06)
 - **Deciders:** CoreNAS maintainers
 
 ## Context
 
-CoreNAS needs a small server that authenticates browser sessions, holds the TrueNAS API credential, normalizes jobs, and serves the built web app. The web UI is TypeScript. The gateway will run on the appliance, where image size and memory matter, but contributor velocity matters more in the first year.
+CoreNAS needs a small local server that authenticates browser sessions, owns
+local configuration, normalizes jobs, serves the built web app, and exposes
+narrow storage/system APIs. It runs on old mini-server hardware, so memory and
+supply-chain footprint matter, but early contributor velocity matters too.
 
-## Options
+## Decision
 
-### A. TypeScript + Fastify
+Start with **dependency-free Node.js ESM using the built-in HTTP/runtime APIs**.
+The current gateway in `services/gateway` implements this choice. It serves
+the built UI, provides session/bootstrap and optional bearer authentication,
+and exposes read-only system, network, disk, capability, storage, audit, job,
+and installer-plan routes.
 
-**Pros**
+The API contract is the stable part. A later move to Go or a typed framework is
+allowed only after measured resource data and a migration plan; it must not
+change safety semantics or introduce a generic shell.
 
-- Shared types and validation schemas with the web app.
-- Large contributor pool.
-- Fast iteration; easy mocking and contract tests.
-- Can reuse the same toolchain as the UI.
+## Why this first
 
-**Cons**
-
-- Node runtime adds image size and memory.
-- Dependency supply chain is larger.
-- Need discipline to keep the API contract independent of Fastify.
-
-### B. Go
-
-**Pros**
-
-- Single static binary; small image; low memory.
-- Strong standard library for HTTP and WebSockets.
-- Easy cross-compilation for appliance images.
-
-**Cons**
-
-- Contract types must be generated or duplicated.
-- Smaller overlap with the web contributor pool.
-- Slower early iteration for UI-focused contributors.
-
-## Recommendation
-
-Start with **TypeScript + Fastify** for phases 1–2, behind a typed contract package. Revisit Go if the appliance image footprint or memory becomes a real constraint, or if the gateway grows into a long-running data service.
-
-The contract is the stable part; the runtime is replaceable.
+- No framework dependency is needed for the initial appliance slice.
+- The built-in APIs are enough for the local HTTP contract and fixture tests.
+- A small dependency surface is useful on low-end Debian targets.
+- The web app remains independently built with TypeScript/Vite.
 
 ## Consequences
 
-- Add a `packages/contracts` workspace for shared schemas.
-- Keep gateway handlers thin; no business logic in route definitions.
-- Benchmark the gateway on a 1 GB VM before shipping an image.
+- Keep route handlers thin and storage work behind typed service modules.
+- Maintain fixture-backed tests and a disposable harness instead of probing host
+  disks in CI.
+- Track RAM/CPU/startup measurements on the M72e and disposable VMs.
+- Add production identity/roles, CSRF, token rotation, durable audit, and
+  supervisor integration before calling the gateway production-ready.
+- Reconsider Go or a framework only when measurements justify the migration.

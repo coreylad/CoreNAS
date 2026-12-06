@@ -1,21 +1,23 @@
-# Debian CoreNAS installer scaffold
+# Debian CoreNAS validation image and installer path
 
-This is the primary product path: a **safe live/demo scaffold** for the future
-all-in-one Debian CoreNAS appliance. It is not yet a production installer or
-storage backend.
+This is the active product path for the **Debian-native CoreNAS appliance**.
+The current ISO is a safe validation/demo artifact, not a feature-complete
+installer or storage release. The product target remains a feature-complete
+pre-alpha NAS for low-end hardware; inventory-only behavior is temporary proof,
+not the endpoint.
 
 ## What exists
 
-- Reproducible build.sh entrypoint with CI-friendly --check, --stage, and
-  explicit --build modes.
-- A small bootable UEFI x86_64 inventory-only demo ISO for testing the UI,
-  boot path, networking, and read-only hardware discovery.
-- Read-only first-boot hardware discovery using `uname`, `/proc`, `lsblk`,
-  and `ip`; it never partitions, formats, wipes, imports, or creates pools.
-- Staging for the existing `apps/web/dist` assets.
+- Explicit `build.sh --check`, `--stage`, and `--build` entrypoints.
+- A bootable UEFI x86_64 inventory/demo ISO path used for UI, boot, networking,
+  and read-only hardware discovery validation.
+- Read-only discovery using `uname`, `/proc`, `lsblk`, and `ip`.
+- A real local CoreNAS gateway that can serve the built UI and read-only API,
+  with auth/session foundation and fail-closed OpenZFS status inspection.
+- Manifest and SHA-256 output for workflow artifacts.
 
-The gateway is still a placeholder. The scaffold does not claim a working
-production API, OpenZFS/ZFS policy, SMB/NFS service, or storage mutation path.
+The image does not yet contain a production installer, storage writer,
+OpenZFS/ZFS mutation path, SMB/NFS service, or recovery implementation.
 
 ## Commands
 
@@ -23,32 +25,34 @@ From the repository root:
 
 ```bash
 deploy/debian/build.sh --check
-(cd apps/web && npm run build)
+npm --prefix apps/web run build
+npm --prefix services/gateway test
+npm --prefix services/gateway run test:harness
 deploy/debian/build.sh --stage
 ```
 
-`--stage` writes only to `deploy/debian/build/stage/`, requires a current web
-build, and produces a manifest. It does not inspect or modify block devices.
+`--stage` writes only to ignored `deploy/debian/build/stage/`, requires a
+current web build, and emits a manifest. It never inspects or modifies a target
+block device.
 
---build is intentionally explicit and creates a test ISO in
-deploy/debian/build/release. The release workflow uploads it to a GitHub
-pre-alpha release rather than committing the binary. It uses a small BusyBox initramfs and the host-selected
-Linux kernel, so this is a demo artifact rather than a production Debian
-installer. It requires xorriso, mkfs.fat, mcopy, grub-mkstandalone, grub-file,
-cpio, and busybox. The build writes only under deploy/debian/build/ and
-deploy/debian/build/; it never installs packages or touches a target disk.
+The explicit ISO build writes only under ignored
+`deploy/debian/build/`. It uses a small UEFI x86_64 demo boot path and
+publishes through the GitHub pre-alpha workflow; it does not install packages
+on the host or touch a target disk. Required host tools are checked before
+image work. The workflow uploads ISO, manifest, and checksum files to a GitHub
+release rather than committing binaries.
 
-The image boots UEFI x86_64, starts a read-only BusyBox web server on port
-8080, attempts DHCP on non-loopback interfaces, and exposes the captured
-inventory at /inventory.txt. It does not contain OpenZFS/ZFS, SMB/NFS, a
-partitioner, a storage backend, or a production recovery path.
+The current image boots a read-only demo, attempts DHCP on non-loopback
+interfaces, and exposes captured inventory. It is not the official product,
+does not create a pool, and must not be used with irreplaceable data.
 
-## Intended demo boot
+## Gateway integration
 
-The eventual demo image is UEFI x86_64, boots read-only, starts hardware
-discovery, and serves the CoreNAS static UI through a small gateway or demo web
-server. This milestone is for UI, hardware, and installer-safety evaluation
-without touching storage.
+The gateway is developed and tested separately under
+[services/gateway](../../services/gateway/README.md). It serves the built UI on
+loopback, exposes capability reporting, sessions, inventory, audit/jobs, and
+read-only OpenZFS status. The ISO and gateway are not yet a complete installed
+appliance; integration into a supervised Debian installation is a roadmap gate.
 
 ## Future installation boundary
 
@@ -56,7 +60,7 @@ Before any target disk write, CoreNAS must:
 
 1. show stable disk identity, model, serial, size, transport, and health;
 2. warn that installation can destroy existing data and require verified backup
-   acknowledgment;
+   acknowledgement;
 3. require explicit target-disk selection and a second destructive confirmation;
 4. create an auditable plan before partitioning or formatting; and
 5. provide recovery/configuration export and rollback documentation.
@@ -66,30 +70,21 @@ inventory-only.
 
 ## Release policy
 
-All published artifacts remain pre-alpha until the project owner explicitly
-authorizes a v1 release. The GitHub workflow accepts only versions matching
-0.x.y-pre-alpha.n, always marks the GitHub release as a pre-release, and refuses
-stable or v1 version strings. ISO binaries are workflow artifacts, not tracked
-files in the repository.
+All published artifacts remain pre-alpha until Corey explicitly authorizes a v1
+release. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks
+the release pre-release, and refuses stable/v1 version strings. ISO binaries
+are workflow artifacts, not tracked repository files.
 
-## Optional TrueNAS research inputs
+## TrueNAS boundary
 
-The SCALE and CORE manifests and workflows in this repository are historical
-research artifacts only. They are not required to build, install, or operate
-Debian CoreNAS.
-
-- `truenas-fork-baseline.yaml` records SCALE 25.10.8 metadata.
-- `truenas-core-baseline.yaml` records the conditional CORE 13.3 metadata.
-- Their manual workflows are disabled unless an operator deliberately provides
-  the required isolated research runner.
-- Neither workflow builds a package or ISO, and neither accesses block devices.
-
-Do not download an ISO, clone large upstream trees, install packages on the
-Gateway, or run a TrueNAS build as part of the Debian product path.
+TrueNAS SCALE/CORE and historical builders are optional research,
+compatibility, and migration inputs only. They are not required to build,
+install, or operate Debian CoreNAS. CoreNAS is a source-independent Debian
+project, not a TrueNAS product and not a redistribution of TrueNAS artifacts.
 
 ## Storage milestones
 
-CoreNAS will own storage in stages: hardware inventory and read-only state,
-then OpenZFS/ZFS, SMB/NFS, disk lifecycle, upgrades, rollback, and recovery.
-A TrueNAS adapter may help compatibility or migration testing, but it is never
-a hard dependency.
+CoreNAS will own storage in stages: inventory and read-only state, then
+OpenZFS/ZFS, SMB/NFS, disk lifecycle, updates, rollback, and recovery. A TrueNAS
+adapter may help compatibility or migration testing, but it is never a hard
+dependency.

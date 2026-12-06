@@ -1,68 +1,75 @@
 # Design principles
 
-CoreNAS is for the person who bought a mini PC, put four drives in it, and wants their photos to be safe tonight. It is also for the person who knows what `ashift=12` means and wants the advanced controls to stay out of the way until asked.
+CoreNAS is for the person who bought a mini PC, put drives in it, and wants
+their data to be safe. It is also for the person who knows what `ashift=12`
+means and wants advanced controls to stay out of the way until asked.
+
+## Implementation status
+
+These principles describe the target feature-complete pre-alpha product. The
+current build is deliberately read-only: the gateway exposes live inventory and
+fail-closed OpenZFS status, while the inventory-only ISO is a temporary boot
+validation artifact. No principle below authorizes a disk write, pool mutation,
+or share creation before the roadmap safety gates pass. Transitional mock UI
+surfaces must be labelled and must never imply that an operation succeeded.
 
 ## 1. Explain before you ask
 
-Every screen answers three questions:
-
-- What is this?
-- What happens if I choose it?
-- What happens next?
-
-No unexplained checkboxes. No “advanced” toggle that changes the meaning of the form.
+Every screen answers: What is this? What happens if I choose it? What happens
+next? No unexplained checkboxes and no advanced toggle that silently changes a
+form's meaning.
 
 ## 2. Defaults are a feature
 
-A good default is a product decision, not a missing setting.
-
-- One recommended pool layout per disk count.
-- SMB shares on by default for a “Shared folders” flow; NFS behind “Other protocols”.
-- Snapshots on a simple schedule before destructive operations.
-- Apps use named volumes, not bind mounts into the host, unless the user asks.
+A good default is a product decision, not a missing setting. The eventual
+product may recommend a pool layout, SMB-first shared folders, snapshots, and
+named application volumes, but each default must be capability-aware, reversible,
+and presented with its data and resource consequences. The current read-only
+slice configures none of these writes.
 
 ## 3. Never hide the ZFS
 
-Friendly language is a translation layer, not a fiction. Show the real names in a secondary line:
+Friendly language is a translation layer, not a fiction. Show real names in a
+secondary line, for example:
 
 > **Photos** · dataset `tank/photos` · 1.2 TB
 
-If a user later opens the TrueNAS UI or a terminal, the names should match.
+If a user later opens standard ZFS tools or an optional TrueNAS migration UI,
+the names should match. TrueNAS is not a required CoreNAS runtime.
 
 ## 4. Destructive actions are conversations
 
 - Delete a dataset: type the dataset name.
-- Wipe disks: show the serial numbers and require a second confirmation.
-- Remove a pool: explain what happens to shares, apps, and snapshots; require the pool name.
-- No auto-delete of “unused” data.
+- Wipe disks: show serial numbers and require a second confirmation.
+- Remove a pool: explain shares, apps, and snapshots; require the pool name.
+- Never auto-delete “unused” data.
 
 ## 5. Progress is visible
 
-Long-running jobs get a persistent place in the UI: a jobs drawer, a toast that links to it, and a status on the object that triggered it. “Creating pool” is not a spinner that disappears.
+Long-running jobs get a persistent place in the UI: a jobs drawer, a toast that
+links to it, and a status on the object that triggered it. “Creating pool” is
+not a spinner that disappears.
 
 ## 6. Calm by default
 
-- One primary action per screen.
-- Muted color for structure; color for status and action.
-- No red unless something is actually wrong.
-- Motion is short and respects `prefers-reduced-motion`.
+One primary action per screen; muted colour for structure; colour for status and
+action; no red unless something is wrong; short motion respecting
+`prefers-reduced-motion`.
 
 ## 7. Accessible by default
 
-- Every action reachable by keyboard.
-- Focus is visible, not removed.
-- Dialogs trap focus and restore it on close.
-- Contrast meets WCAG AA.
-- Icon-only buttons have labels.
-- Status is not conveyed by color alone.
+Every action is keyboard reachable, focus is visible, dialogs trap and restore
+focus, contrast meets WCAG AA, icon-only buttons have labels, and status is not
+conveyed by colour alone.
 
 ## 8. No lock-in
 
-- Standard protocols: SMB, NFS, iSCSI, SSH, rsync.
-- Exportable configuration.
-- Documented exit: how to move data to another system.
-- No proprietary filesystem or agent requirement.
+Use standard protocols such as SMB, NFS, iSCSI, SSH, and rsync; export
+configuration; document how to move data to another system; and require no
+proprietary filesystem or agent.
 
 ## Voice
 
-Warm, plain, and specific. Prefer “This will delete 1.2 TB of snapshots” over “Are you sure?”. Avoid anthropomorphizing the storage. A little personality is fine; cuteness is not a substitute for clarity.
+Warm, plain, and specific. Prefer “This will delete 1.2 TB of snapshots” over
+“Are you sure?”. Avoid anthropomorphizing storage. A little personality is
+fine; cuteness is not a substitute for clarity.

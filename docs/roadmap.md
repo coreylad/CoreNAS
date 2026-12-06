@@ -28,22 +28,22 @@ the separate installer safety gate in Phase 3.
 
 Status: **in progress**
 
-- Keep the React/Vite UI explicitly mock-backed and the gateway explicitly a
-  placeholder.
 - Keep Debian as the only active product base and installer direction.
-- Keep the TrueNAS manifests/workflows labelled research-only.
-- Extend CI beyond the current web build to run documentation, shell syntax,
-  and non-destructive Debian scaffold checks.
+- Document the gateway as a working read-only vertical slice, not a placeholder.
+- Label the remaining mock UI surfaces, inventory-only ISO, and research-only
+  TrueNAS tracks honestly; none is the feature-complete product.
+- Extend CI beyond the web build to run gateway tests, fixture harness tests,
+  documentation checks, shell syntax, and non-destructive Debian checks.
+- Keep every release at `0.x.y-pre-alpha.n` until the owner authorizes v1.
 
 **Dependencies:** repository and decision 0007.
 
-**Proof/tests:** npm ci and npm run build in apps/web; bash -n for scaffold
-scripts; deploy/debian/build.sh --check; git diff --check; research workflow
-assertions show manual-only/no push trigger.
+**Proof/tests:** web build; gateway tests and disposable fixture harness;
+bash -n for scaffold scripts; `deploy/debian/build.sh --check`; `git diff --check`; research workflow assertions show manual-only/no push trigger.
 
-**Exit:** CI and local checks distinguish a passing UI prototype from a
-buildable or installable appliance, and no document calls TrueNAS the product
-baseline.
+**Exit:** CI and local checks distinguish a working read-only foundation from a
+buildable, installable, or feature-complete NAS, and no document calls TrueNAS
+the product baseline.
 
 ### Now 2: Reproducible Debian validation artifact (not the product)
 
