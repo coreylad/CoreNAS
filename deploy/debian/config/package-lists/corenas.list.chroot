@@ -1,0 +1,6 @@
+# Minimal live/demo packages. Storage services are deliberately absent.
+systemd-sysv
+iproute2
+util-linux
+python3
+ca-certificates

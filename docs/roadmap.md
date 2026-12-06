@@ -21,14 +21,15 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Architecture gate
 
-- [ ] Choose the storage ownership boundary: TrueNAS API integration first; do
-      not treat Debian packaging of TrueNAS middleware as a standalone Debian
-      appliance contract.
-- [ ] Define a constrained 4–8 GiB UI/gateway-only mode and research a future
-      lightweight storage backend separately.
+- [x] Set the product direction: Debian CoreNAS appliance with TrueNAS as an
+      optional adapter/reference path, not a hard dependency.
+- [ ] Define a constrained 4–8 GiB UI/gateway-only mode while the lightweight
+      storage backend is not ready.
+- [ ] Keep the explicit ownership and installation boundary in [decision 0004](decisions/0004-debian-appliance-direction.md).
 
-See [decision 0003](decisions/0003-debian-and-truenas-middleware.md) for the
-Debian/CoreNAS versus TrueNAS middleware spike and ownership comparison.
+The earlier Debian/CoreNAS versus TrueNAS middleware spike remains useful
+background in [decision 0003](decisions/0003-debian-and-truenas-middleware.md),
+but decision 0004 records the final product direction.
 
 ## Phase 1 — Read-only live connection
 
@@ -61,12 +62,13 @@ Debian/CoreNAS versus TrueNAS middleware spike and ownership comparison.
 
 **Exit:** a non-expert can go from blank disks to a working share in under 10 minutes.
 
-## Phase 4 — CoreNAS image
+## Phase 4 — Debian CoreNAS appliance
 
-- [ ] Reproducible low-end post-install/integration staging build from a pinned TrueNAS Community Edition artifact where hardware supports it.
-- [ ] First milestone targets UEFI x86_64, remains read-only and non-destructive, and requires explicit disk identity/confirmation.
+- [ ] Reproducible low-end Debian live/demo image staging build for UEFI x86_64.
+- [ ] First artifact boots read-only, inventories hardware, and stages the UI without disk writes.
+- [ ] Future installer requires explicit disk identity, backup warning, target selection, and destructive confirmation.
 - [ ] Define a constrained lab mode and evaluate a lightweight backend for 4–8 GiB systems.
-- [ ] CoreNAS gateway and web UI as the default experience.
+- [ ] CoreNAS gateway and web UI launch as the default experience.
 - [ ] Upgrade path that preserves upstream configuration.
 - [ ] Rollback and recovery documentation.
 - [ ] Signed releases and checksums.
@@ -84,7 +86,7 @@ Debian/CoreNAS versus TrueNAS middleware spike and ownership comparison.
 
 ## Non-goals for v1
 
-- Replacing TrueNAS middleware.
+- Making TrueNAS middleware a boot dependency.
 - A custom filesystem or volume manager.
 - Kubernetes orchestration.
 - A cloud control plane.

@@ -1,0 +1,11 @@
+[Unit]
+Description=CoreNAS read-only hardware discovery
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/corenas-hardware-discovery
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

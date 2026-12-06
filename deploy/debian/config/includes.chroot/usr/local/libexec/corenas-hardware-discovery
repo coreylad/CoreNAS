@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+out_dir=/run/corenas
+out_file="$out_dir/hardware.json"
+mkdir -p "$out_dir"
+
+# Read-only inventory only: no blkdiscard, wipefs, fdisk, zpool, or zfs calls.
+arch=$(uname -m)
+hostname_value=$(hostname)
+mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+block_json='[]'
+network_json='[]'
+if command -v lsblk >/dev/null 2>&1; then
+  block_json=$(lsblk --json --bytes --output NAME,KNAME,PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,FSTYPE,MOUNTPOINT 2>/dev/null || printf '%s' '[]')
+fi
+if command -v ip >/dev/null 2>&1; then
+  network_json=$(ip --json address show 2>/dev/null || printf '%s' '[]')
+fi
+
+python3 - "$out_file" "$arch" "$hostname_value" "$mem_kib" "$block_json" "$network_json" <<'PY'
+import json
+import pathlib
+import sys
+out, arch, hostname, mem_kib, block_json, network_json = sys.argv[1:]
+def parse(value):
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return []
+data = {
+    "architecture": arch,
+    "hostname": hostname,
+    "memoryKiB": int(mem_kib or 0),
+    "blockDevices": parse(block_json),
+    "networkInterfaces": parse(network_json),
+    "writePolicy": "inventory-only",
+}
+pathlib.Path(out).write_text(json.dumps(data, indent=2) + "\n")
+PY
