@@ -146,7 +146,8 @@ def command(qemu, code, variables, disk, iso=None, port=None):
               '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot',
               '-drive', f'if=pflash,format=raw,readonly=on,file={code}',
               '-drive', f'if=pflash,format=raw,file={variables}',
-              '-drive', f'file={disk},format=raw,if=ide,index=0,media=disk,serial=CORENAS-VERIFY-DISK',
+              '-drive', f'file={disk},format=raw,if=none,id=install-disk',
+              '-device', 'ide-hd,drive=install-disk,bus=ide.0,unit=0,serial=CORENAS-VERIFY-DISK',
               '-nic', ('user,model=e1000,hostfwd=tcp:127.0.0.1:' + str(port) + '-:8080') if port else 'none',
               '-boot', 'order=d' if iso else 'order=c']
     if iso:

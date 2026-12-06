@@ -53,7 +53,12 @@ class HarnessTests(unittest.TestCase):
         boot = v.command('qemu', '/code', '/boot-vars', '/scratch', port=8080)
         self.assertIn('tcg', install)
         self.assertIn('512', install)
-        self.assertIn('file=/scratch,format=raw,if=ide,index=0,media=disk,serial=CORENAS-VERIFY-DISK', install)
+        self.assertIn('file=/scratch,format=raw,if=none,id=install-disk', install)
+        self.assertIn('ide-hd,drive=install-disk,bus=ide.0,unit=0,serial=CORENAS-VERIFY-DISK', install)
+        for cmd in (install, boot):
+            for i, arg in enumerate(cmd[:-1]):
+                if arg == '-drive':
+                    self.assertNotIn('serial=', cmd[i + 1])
         self.assertIn('user,model=e1000,hostfwd=tcp:127.0.0.1:8080-:8080', boot)
         self.assertFalse(any('/iso' in x or '/install-vars' in x or 'cdrom' in x for x in boot))
         self.assertFalse(any('/dev/' in x or 'kvm' in x for x in install + boot))
