@@ -13,6 +13,34 @@ import verify_qemu as v
 
 
 class HarnessTests(unittest.TestCase):
+    def test_deadline_defaults_and_overrides_recorded(self):
+        for extra, expected in (([], (600, 300)),
+                                (['--install-timeout', '1200', '--boot-timeout', '450'], (1200, 450))):
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as d:
+                out = Path(d) / 'evidence'
+                argv = ['--iso', 'unused', '--ovmf-code', 'unused', '--ovmf-vars', 'unused',
+                        '--output', str(out)] + extra
+                with patch.object(v, 'run') as run, contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(v.main(argv), 0)
+                args = run.call_args.args[0]
+                self.assertEqual((args.install_timeout, args.boot_timeout), expected)
+                recorded = json.loads((out / 'invocation.json').read_text())
+                self.assertEqual((recorded['install_timeout'], recorded['boot_timeout']), expected)
+
+    def test_invalid_deadlines_rejected_before_output_or_run(self):
+        for flag in ('--install-timeout', '--boot-timeout'):
+            for value in ('0', '-1', '1.5', 'not-an-int'):
+                with self.subTest(flag=flag, value=value), tempfile.TemporaryDirectory() as d:
+                    out = Path(d) / 'evidence'
+                    argv = ['--iso', 'unused', '--ovmf-code', 'unused', '--ovmf-vars', 'unused',
+                            '--output', str(out), flag, value]
+                    with patch.object(v, 'run') as run, contextlib.redirect_stderr(io.StringIO()):
+                        with self.assertRaises(SystemExit) as error:
+                            v.main(argv)
+                    self.assertEqual(error.exception.code, 2)
+                    run.assert_not_called()
+                    self.assertFalse(out.exists())
+
     def test_prompts_not_early_and_split(self):
         c, sent = v.Conversation(), []
         c.feed(b'CoreNAS installer\n', sent.append)
@@ -119,6 +147,9 @@ class HarnessTests(unittest.TestCase):
         self.assertIn('ide-hd,drive=install-disk,bus=ide.0,unit=0,serial=CORENAS-VERIFY-DISK', install)
         for cmd in (install, boot):
             self.assertEqual(cmd[cmd.index('-cpu') + 1], 'max')
+            self.assertEqual(cmd[cmd.index('-smp') + 1], '1')
+            self.assertEqual(cmd[cmd.index('-m') + 1], '512')
+            self.assertEqual(cmd[cmd.index('-accel') + 1], 'tcg')
             for i, arg in enumerate(cmd[:-1]):
                 if arg == '-drive':
                     self.assertNotIn('serial=', cmd[i + 1])
@@ -229,10 +260,13 @@ class HarnessTests(unittest.TestCase):
             with patch.object(v, 'VM', FakeVM), patch.object(v.shutil, 'which', side_effect=lambda x: '/fake/' + x), \
                  patch.object(v.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, report, b'')), \
                  patch.object(v, 'digest', return_value='fake-sha256'), \
-                 patch.object(v, 'request', side_effect=[b'<html>CoreNAS</html>', json.dumps(health).encode()]), \
+                 patch.object(v, 'request', side_effect=[b'<html>CoreNAS</html>', json.dumps(health).encode()]) as request, \
                  patch.object(v.socket, 'socket'):
                 v.run(args, out)
             self.assertEqual(len(calls), 2)
+            self.assertEqual(request.call_args_list[0].args, (8080, '/'))
+            self.assertEqual(request.call_args_list[1].args,
+                             (8080, '/api/v1/health', 'in-memory-only'))
             self.assertFalse(any('test.iso' in arg or 'install-vars' in arg for arg in calls[1]))
             self.assertEqual((out / 'boot-vars.fd').read_bytes(), variables.read_bytes())
             self.assertTrue(json.loads((out / 'installer-checks.json').read_text())['erase_prompt_answered'])

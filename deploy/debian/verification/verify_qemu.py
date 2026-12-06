@@ -162,6 +162,8 @@ def command(qemu, code, variables, disk, iso=None, port=None):
               # Host tools/libraries are copied into both initrds. qemu64 (the
               # implicit default) lacks AVX/XSAVE and cannot run newer runtimes.
               # max exposes TCG's emulated features, not host/KVM passthrough.
+              # Keep one vCPU: supported TCG targets default to multi-threading,
+              # but extra guest CPUs can increase host contention; no speedup measured.
               '-cpu', 'max', '-m', '512', '-smp', '1',
               '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot',
               '-drive', f'if=pflash,format=raw,readonly=on,file={code}',
@@ -276,8 +278,13 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ('iso', 'ovmf-code', 'ovmf-vars', 'output'):
         p.add_argument('--' + name, required=True)
-    p.add_argument('--install-timeout', type=int, default=1800)
-    p.add_argument('--boot-timeout', type=int, default=900)
+    p.add_argument('--install-timeout', type=int, default=600,
+                   help='installer deadline in seconds (positive integer; default: 600); raise for slow TCG hosts')
+    p.add_argument('--boot-timeout', type=int, default=300,
+                   help='separate installed-boot/authenticated HTTP deadline in seconds (positive integer; default: 300)')
+    p.epilog = ('Guest resources remain fixed at 512 MiB and one vCPU. TCG supports '
+                'multi-threading on supported hosts/guests, but two vCPUs are not a '
+                'measured speedup and may increase shared-host contention.')
     p.add_argument('--port', type=int, default=8080)
     a = p.parse_args(argv)
     out = Path(a.output).absolute()
