@@ -10,6 +10,28 @@ CoreNAS should feel like a product, not a control panel. Architecturally that me
 
 The gateway is the only component that talks to TrueNAS. The browser never receives a TrueNAS API key.
 
+## Low-end-first product constraint
+
+CoreNAS targets low-end x86_64 hardware and mini servers first. The Lenovo
+ThinkCentre M72e is the reference target, not an exceptional edge case. Every
+architecture and UX decision must preserve a low CPU/RAM footprint and remain
+useful without ECC memory, NVMe, hardware RAID, or extra drive bays. Wired
+Ethernet and an SSD boot device are the baseline; Wi-Fi, NVMe, ECC, RAID, and
+multiple internal bays must never be assumed.
+
+| Profile | Hardware envelope | Supported ambition |
+| --- | --- | --- |
+| Storage-backed | Old x86_64 with UEFI, 8 GiB RAM practical minimum, SSD boot, wired Ethernet, and enough directly attached disks for the chosen layout | TrueNAS Community Edition integration where the CPU, firmware, controllers, and disks are supported; read-only first |
+| Preferred mini-server | x86_64/UEFI, 12–16 GiB RAM, SSD boot, wired Ethernet, direct disk access | Storage-backed CoreNAS with conservative gateway/UI services; no default VMs, transcoding, or app workloads |
+| Constrained lab | 4–8 GiB RAM and limited or unsuitable storage connectivity | UI/gateway-only or read-only lab mode until a lighter backend exists; not a production storage appliance |
+
+The 8 GiB threshold is a practical storage-backed floor, not a promise that
+every old system can run TrueNAS. Hardware support and disk topology still
+need verification. Systems below that floor should not be presented as
+production NAS targets. A future lightweight backend may serve constrained
+mini servers, but CoreNAS must not overpromise stock TrueNAS on hardware it
+cannot safely support.
+
 ## System context
 
 ```text

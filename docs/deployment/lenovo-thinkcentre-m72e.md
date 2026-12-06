@@ -15,10 +15,20 @@ statement.
 - **Network:** wired Realtek RTL8111/8168/8211/8411 PCIe NIC, interface
   `enp2s0`.
 
-The 12 GiB memory meets TrueNAS's documented 8 GB minimum guidance, but is
-below the 16 GB comfort recommendation for a CoreNAS evaluation. The CPU is an
-older low-power x86-64 platform, so the first deployment should stay focused
-on storage management and the CoreNAS UI rather than additional workloads.
+The 12 GiB memory meets the practical 8 GiB floor and the lower end of the
+preferred 12–16 GiB range for a storage-backed CoreNAS profile. The CPU is an older low-power x86-64 platform, so the first deployment
+should stay focused on storage management and the CoreNAS UI rather than
+additional workloads. This system is the reference low-end target for the
+project, not evidence that every mini server can run stock TrueNAS safely.
+
+## Product tier
+
+This machine is the reference for the **storage-backed low-end tier**: old
+x86_64/UEFI hardware, 8 GiB or more RAM, SSD boot, and wired Ethernet. The
+preferred tier is 12–16 GiB RAM; this M72e has 12 GiB. Do not assume ECC, NVMe,
+hardware RAID, or extra drive bays. A 4–8 GiB machine without suitable storage
+should use only the UI/gateway or constrained lab mode until a lighter backend
+exists.
 
 ## Conservative deployment recommendation
 

@@ -1,5 +1,11 @@
 # Roadmap
 
+Low-end-first is a product constraint, not a later optimization: the reference
+target is an old UEFI x86_64 mini server such as the Lenovo M72e. Storage-backed
+work targets 8 GiB RAM as a practical minimum and 12–16 GiB as preferred, with
+low CPU/RAM use, wired Ethernet, and SSD boot. 4–8 GiB systems remain
+UI/gateway-only or constrained lab targets until a lighter backend exists.
+
 The roadmap is deliberately small. A NAS project fails by promising a platform before it can safely create a pool.
 
 ## Phase 0 — Foundation (current)
@@ -15,7 +21,7 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Phase 1 — Read-only live connection
 
-- [ ] Gateway boots on a TrueNAS host and authenticates with a scoped API key.
+- [ ] Gateway boots on a supported low-end TrueNAS host and authenticates with a scoped API key.
 - [ ] Dashboard reads hostname, version, uptime, CPU, memory, pools, datasets, apps.
 - [ ] Pool and dataset detail screens use real data.
 - [ ] Connection errors are actionable, not generic.
@@ -36,7 +42,7 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Phase 3 — Onboarding
 
-- [ ] First-boot wizard: language, network, admin account, hostname.
+- [ ] First-boot wizard: language, network, admin account, hostname, and hardware discovery before writes.
 - [ ] Disk inventory with serial numbers and health.
 - [ ] Recommended pool layout by disk count and redundancy preference.
 - [ ] Guided first share and first app install.
@@ -46,8 +52,9 @@ The roadmap is deliberately small. A NAS project fails by promising a platform b
 
 ## Phase 4 — CoreNAS image
 
-- [ ] Reproducible integration image/staging build from a pinned TrueNAS Community Edition artifact.
-- [ ] First milestone remains UEFI x86_64, read-only, and non-destructive.
+- [ ] Reproducible low-end integration image/staging build from a pinned TrueNAS Community Edition artifact where hardware supports it.
+- [ ] First milestone targets UEFI x86_64, remains read-only and non-destructive, and requires explicit disk identity/confirmation.
+- [ ] Define a constrained lab mode and evaluate a lightweight backend for 4–8 GiB systems.
 - [ ] CoreNAS gateway and web UI as the default experience.
 - [ ] Upgrade path that preserves upstream configuration.
 - [ ] Rollback and recovery documentation.

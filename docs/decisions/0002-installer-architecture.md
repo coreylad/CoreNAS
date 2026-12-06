@@ -2,6 +2,15 @@
 
 ## Decision
 
+## Low-end-first constraint
+
+The reference installer target is an old UEFI x86_64 mini server such as the
+Lenovo M72e. The storage-backed profile assumes 8 GiB RAM as a practical
+minimum and 12–16 GiB as preferred, plus wired Ethernet and SSD boot. The
+installer must not assume ECC, NVMe, hardware RAID, or extra drive bays.
+Systems with 4–8 GiB should be limited to UI/gateway-only or constrained lab
+mode until a lighter backend exists.
+
 CoreNAS will not initially replace TrueNAS Community Edition with a custom
 Debian or Ubuntu storage appliance. The first installable milestone should be
 a **stock-TrueNAS-based integration**: keep TrueNAS responsible for boot,
