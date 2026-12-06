@@ -1,9 +1,12 @@
-"""Non-destructive shell fixtures: no real device metadata or writes."""
+"""Non-destructive mocks and real lsblk parser checks on a regular file."""
 from pathlib import Path
 import subprocess
 import unittest
 import tempfile
 import shlex
+import re
+import os
+import shutil
 
 INIT = Path(__file__).resolve().parents[1] / 'installer/installer-init'
 HELPERS = INIT.read_text().split('# INSTALLER_MAIN', 1)[0]
@@ -18,10 +21,10 @@ lsblk() {
  '-dnro WWN '*) printf '%s\n' "$WWN" ;;
  '-dnro MAJ:MIN '*) echo 8:0 ;;
  '-bdnro SIZE '*) echo 8589934592 ;;
- '--list --noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS '*)
+ '--noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS '*)
  [ "$FAIL_TREE" = 0 ] || return 1
  printf '%s\n' "$TREE" ;;
- '--inverse --list --noheadings --raw --output MAJ:MIN '*) printf '%s\n' "$PARENTS" ;;
+ '--inverse --noheadings --raw --output MAJ:MIN '*) printf '%s\n' "$PARENTS" ;;
  *) return 1 ;;
  esac
 }
@@ -164,3 +167,28 @@ class InstallerSafetyTests(unittest.TestCase):
    result = self.gate(setup, action=action)
    self.assertNotEqual(result.returncode, 0)
    self.assertNotIn('WOULD_PARTITION', result.stdout)
+
+
+class RealLsblkParserTests(unittest.TestCase):
+ def test_helper_commands_accept_options_before_rejecting_regular_file(self):
+  # Exercise the actual helper argv, not a separately maintained option list.
+  # Override permits testing the ISO's extracted binary as well as host lsblk.
+  binary = os.environ.get('SAFETY_TEST_LSBLK') or shutil.which('lsblk')
+  self.assertTrue(binary, 'real lsblk is required for the parser regression test')
+  version = subprocess.run([binary, '--version'], text=True, capture_output=True, check=True).stdout.strip()
+  commands = re.findall(r'\$\(lsblk ([^\n)]+)\)', HELPERS)
+  self.assertEqual(len(commands), 6)
+  with tempfile.NamedTemporaryFile(prefix='corenas-lsblk-parser-') as fixture:
+   for command in commands:
+    for field in (('SERIAL', 'WWN') if '$field' in command else ('SERIAL',)):
+     argv = [token.replace('$disk', fixture.name).replace('$medium', fixture.name).replace('$field', field)
+             for token in shlex.split(command)]
+     with self.subTest(version=version, argv=argv):
+      result = subprocess.run([binary, *argv], text=True, capture_output=True,
+                              env={**os.environ, 'LC_ALL': 'C'})
+      # util-linux reaches device validation only after accepting the options.
+      # Never use a block device or invoke partitioning in this integration test.
+      self.assertEqual(result.returncode, 32, result.stderr)
+      self.assertIn(f'{fixture.name}: not a block device', result.stderr)
+      self.assertNotIn('mutually exclusive', result.stderr)
+      self.assertEqual(result.stdout, '')

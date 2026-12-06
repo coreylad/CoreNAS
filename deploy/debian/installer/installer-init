@@ -79,15 +79,17 @@ safety_identity() (
   devno=$(lsblk -dnro MAJ:MIN "$disk") || exit 1
   size=$(lsblk -bdnro SIZE "$disk") || exit 1
   [ -n "$devno" ] && [ -n "$size" ] || exit 1
+  # Raw output is already flat; --list and --raw are mutually exclusive.
+  # Do not use --nodeps: every descendant/ancestor must remain visible.
   # All descendants (including mapper/RAID holders) must be writable and unused.
-  tree=$(lsblk --list --noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS "$disk") || exit 1
+  tree=$(lsblk --noheadings --raw --output MAJ:MIN,RO,MOUNTPOINTS "$disk") || exit 1
   [ -n "$tree" ] || exit 1
   printf '%s\n' "$tree" | while read -r number ro mounts; do
     [ -n "$number" ] && [ "$ro" = 0 ] && [ -z "$mounts" ] || exit 1
   done || { safety_error 'read-only or mounted disk/descendant'; exit 1; }
   # Explicitly exclude the installer source and every backing parent disk.
   [ -n "$medium" ] || { safety_error 'unknown installer source'; exit 1; }
-  parents=$(lsblk --inverse --list --noheadings --raw --output MAJ:MIN "$medium") || exit 1
+  parents=$(lsblk --inverse --noheadings --raw --output MAJ:MIN "$medium") || exit 1
   [ -n "$parents" ] || exit 1
   for parent in $parents; do
     [ "$parent" != "$devno" ] || { safety_error 'installer medium or parent'; exit 1; }
