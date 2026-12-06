@@ -58,6 +58,14 @@ disk write it must:
 
 No current command crosses this boundary.
 
+## TrueNAS-derived fork milestone 1
+
+The committed baseline manifest is [`truenas-fork-baseline.yaml`](truenas-fork-baseline.yaml). It pins `truenas/scale-build` tag `TS-25.10.8` and commit `453acc8fddacf20c82a509a0177730e9479d49af`, the matching TrueNAS 25.10.8 artifact metadata, historical host requirements, and source/license/build boundaries. It is metadata only; no ISO is stored.
+
+The manual workflow [TrueNAS fork baseline](../../.github/workflows/truenas-fork-baseline.yml) is the first isolated build-host milestone. Trigger it from **Actions → TrueNAS fork baseline (manual) → Run workflow**. Leave the optional checkout input off for a capacity/tag verification, or enable it to perform only a shallow checkout of the exact historical tag. The workflow checks x86_64, at least 20 GiB RAM, and at least 15 GiB free disk before any repository or upstream source checkout. It never runs package/ISO builds and never accesses block devices.
+
+Full package and ISO reproduction is a later gated step requiring a disposable Debian build VM, pinned inputs, captured logs, and review of licensing, signing, storage, boot, and recovery behavior. Do not run it on the Gateway.
+
 ## Storage milestones
 
 CoreNAS will eventually own or integrate storage services in stages: first

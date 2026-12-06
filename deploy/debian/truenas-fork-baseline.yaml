@@ -1,0 +1,38 @@
+# CoreNAS TrueNAS-derived fork milestone 1 baseline.
+# Metadata only: this file does not download or contain the ISO.
+baseline:
+  scale_build_repository: https://github.com/truenas/scale-build.git
+  scale_build_tag: TS-25.10.8
+  scale_build_commit: 453acc8fddacf20c82a509a0177730e9479d49af
+  status: historical-public-builder; not currently maintained by TrueNAS
+
+truenas_community_edition:
+  version: 25.10.8
+  iso_url: https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso
+  iso_sha256: af5c8cea73d6258429aa0cad4b1a30732bd85db36b1ce9ce14a55be8f419d7bc
+  detached_signature_url: https://download.sys.truenas.net/TrueNAS-SCALE-Goldeye/25.10.8/TrueNAS-SCALE-25.10.8.iso.gpg
+  artifact_policy: official external artifact; operator verifies PGP and SHA-256; do not commit or silently download
+
+historical_build_host:
+  operating_system: supported Debian release
+  python: ">=3.11"
+  memory_gib_minimum: 20
+  free_disk_gib_minimum: 15
+  packages:
+    - build-essential
+    - debootstrap
+    - git
+    - python3-pip
+    - python3-venv
+    - squashfs-tools
+    - rsync
+    - unzip
+    - libjson-perl
+    - libarchive-tools
+
+boundaries:
+  source: exact tag and commit only; no moving branches or unreviewed source updates
+  license: review scale-build GPL-3.0, middleware LGPL-3.0, LICENSE.IX, dependencies, and TrueNAS branding before redistribution
+  build: manual workflow may verify capacity and optionally reproduce checkout; package and ISO builds are later gated milestones
+  storage: no block-device access, partitioning, formatting, wiping, pool creation, or target-disk installation
+  core_nas: CoreNAS integration remains separately versioned from upstream sources

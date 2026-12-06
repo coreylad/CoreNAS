@@ -64,7 +64,8 @@ The final fork baseline and staged milestones are in [decision 0005](decisions/0
 
 ## Phase 4 — TrueNAS-derived CoreNAS appliance
 
-- [ ] Pin and reproduce the TS-25.10.8 TrueNAS-derived baseline in a disposable Debian build VM.
+- [x] Pin the TS-25.10.8 TrueNAS-derived baseline and add a manual capacity-gated verification workflow.
+- [ ] Reproduce the baseline in a disposable Debian build VM (package/ISO build remains gated).
 - [ ] Boot the unmodified baseline in a disposable UEFI x86_64 VM before CoreNAS changes.
 - [ ] Add read-only CoreNAS gateway/UI integration and first-boot hardware discovery.
 - [ ] Future installer requires explicit disk identity, backup warning, target selection, and destructive confirmation.
