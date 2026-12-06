@@ -22,7 +22,7 @@ Every phase has:
 No phase authorizes target-disk writes by itself. Destructive behavior requires
 the separate installer safety gate in Phase 3.
 
-## Now — foundation and safe demo
+## Now — foundation toward the feature-complete pre-alpha product
 
 ### Now 1: Keep the repository honest
 
@@ -45,7 +45,7 @@ assertions show manual-only/no push trigger.
 buildable or installable appliance, and no document calls TrueNAS the product
 baseline.
 
-### Now 2: Reproducible Debian live/demo artifact
+### Now 2: Reproducible Debian validation artifact (not the product)
 
 Status: **in progress**
 
@@ -54,8 +54,9 @@ Status: **in progress**
   first-boot hardware discovery. The first artifact is now built and boots in
   isolated QEMU/OVMF through the CoreNAS initramfs.
 - Capture input versions, resource measurements, file manifest, and checksums.
-- Keep the default demo path inventory-only: no partitioning, formatting, pool
-  import/creation, or installation.
+- Keep this temporary validation artifact inventory-only: no partitioning,
+  formatting, pool import/creation, or installation. It must not be presented
+  as the feature-complete product.
 
 **Dependencies:** Now 1; operator-provided Debian live-build/xorriso toolchain;
 disposable VM with capacity recorded before build.

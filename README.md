@@ -26,6 +26,15 @@ lifecycle, OpenZFS/ZFS integration, SMB/NFS, upgrades, recovery, and the
 gateway/UI. These capabilities are staged; the current repository is not a
 production NAS.
 
+The product target is a **feature-complete pre-alpha Debian NAS appliance**,
+not an inventory viewer. Feature-complete means a real installer, storage
+backend, pool/dataset/snapshot lifecycle, SMB/NFS sharing, users and
+permissions, health and disk replacement paths, updates, rollback, recovery,
+and a functioning gateway/UI on the supported low-end profile. The
+inventory-only ISO is a temporary boot and safety-validation artifact, not the
+official product endpoint. Feature-complete still remains pre-alpha until the
+owner explicitly authorizes a v1 release.
+
 TrueNAS SCALE and CORE, their public source repositories, middleware, build
 systems, and release artifacts are optional research, compatibility, migration,
 and interoperability inputs only. They are not CoreNAS's base OS, installer
