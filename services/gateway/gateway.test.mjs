@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unlink } from 'node:fs/promises';
+import { unlink, rm } from 'node:fs/promises';
 import { createGateway } from './server.mjs';
 import { planInstallation } from './installer.mjs';
 import { loadConfig, tokenMatches } from './config.mjs';
@@ -63,6 +63,7 @@ test('health and read-only inventory endpoints are available', async () => {
     assert.equal(capabilityBody.smartProbing, 'disabled');
     assert.equal(capabilityBody.firmwareMode, 'boot-evidence-only');
     assert.equal(capabilityBody.diskIdentity, 'lsblk-read-only');
+    assert.equal(capabilityBody.installer, 'disposable-image-plan-and-confirmation');
 
     const disks = await fetch(base + '/api/v1/disks', { headers });
     const diskBody = await disks.json();
@@ -101,14 +102,43 @@ test('installation plan is explicit, non-executable, and requires backup and ide
   });
   assert.equal(plan.destructive, false);
   assert.equal(plan.executable, false);
-  assert.deepEqual(plan.missing, ['backupAcknowledged']);
+  assert.ok(plan.missing.includes('backupAcknowledged'));
+  assert.ok(plan.missing.includes('targetIdentity'));
+  assert.ok(plan.missing.includes('disposableImageTarget'));
   assert.match(plan.warnings[0], /dry-run/);
 });
 
-test('installation plan accepts a known disk only as a review artifact', () => {
-  const plan = planInstallation({ targetDiskId: '/dev/sdb', backupAcknowledged: true }, {
-    disks: [{ id: '/dev/sdb', sizeBytes: 3000000000000 }],
+test('gateway installer performs only a disposable image write after two confirmations', async () => {
+  const imageTarget = '/tmp/corenas-gateway-image-' + process.pid;
+  await rm(imageTarget, { recursive: true, force: true });
+  await withServer(async (base) => {
+    const headers = { authorization: 'Bearer test-token', 'content-type': 'application/json' };
+    const planResponse = await fetch(base + '/api/v1/install/plan', { method: 'POST', headers, body: JSON.stringify({
+      targetDiskId: '/dev/sdb',
+      targetIdentity: { id: '/dev/sdb', serial: 'fixture-serial', sizeBytes: 3000000000000 },
+      backupAcknowledged: true,
+      imageTargetPath: imageTarget,
+    }) });
+    const plan = await planResponse.json();
+    assert.deepEqual(plan.missing, []);
+    const denied = await fetch(base + '/api/v1/install/execute-image', { method: 'POST', headers, body: JSON.stringify({ planId: plan.id }) });
+    assert.equal(denied.status, 400);
+    const confirmed = await fetch(base + '/api/v1/install/confirm', { method: 'POST', headers, body: JSON.stringify({ planId: plan.id, confirmationToken: plan.confirmationToken, destructiveConfirmation: true }) });
+    assert.equal((await confirmed.json()).hostDiskWrites, false);
+    const executed = await fetch(base + '/api/v1/install/execute-image', { method: 'POST', headers, body: JSON.stringify({ planId: plan.id }) });
+    assert.equal((await executed.json()).written, true);
   });
+  await rm(imageTarget, { recursive: true, force: true });
+});
+
+test('installation plan accepts a known disk only as a review artifact', () => {
+  const plan = planInstallation({
+    targetDiskId: '/dev/sdb',
+    targetIdentity: { id: '/dev/sdb', sizeBytes: 3000000000000 },
+    backupAcknowledged: true,
+    imageTargetPath: '/tmp/corenas-review-image',
+  }, { disks: [{ id: '/dev/sdb', sizeBytes: 3000000000000 }] });
   assert.equal(plan.targetDisk.id, '/dev/sdb');
-  assert.equal(plan.nextStep, 'Review this plan again after a disposable installer harness exists.');
+  assert.equal(plan.missing.length, 0);
+  assert.match(plan.nextStep, /confirmInstallation/);
 });

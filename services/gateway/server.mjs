@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { collectDisks, collectNetwork, collectSystem } from './inventory.mjs';
-import { planInstallation } from './installer.mjs';
+import { createInstallerEngine } from './installer.mjs';
 import { createReadOnlyStorageService } from './storage.mjs';
 import { createZfsAdapter } from './zfs.mjs';
 import { createAuditLog, createSafeJobRegistry } from './audit.mjs';
@@ -87,6 +87,7 @@ export function createGateway({
   const audit = createAuditLog();
   const jobs = createSafeJobRegistry();
   const storage = createReadOnlyStorageService({ inventory, adapter: zfsAdapter, audit });
+  const installer = createInstallerEngine({ getDisks: disks, audit });
   const persisted = loadConfig({ path: configPath, bootstrapToken });
   const sessions = new Map();
   const configuredToken = apiToken || null;
@@ -158,7 +159,7 @@ export function createGateway({
         return json(res, 200, { identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null }, architecture: systemStatus.architecture ?? null, platform: systemStatus.platform ?? null, firmwareMode: systemStatus.firmwareMode ?? 'unknown', firmwareEvidence: systemStatus.firmwareEvidence ?? { mode: 'unknown', source: 'not-provided', readOnly: true } });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/capabilities') {
-        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', identity: 'stable-host-identity', firmwareMode: 'boot-evidence-only', diskIdentity: 'lsblk-read-only', diskHealth: 'lsblk-state-only', smartProbing: 'disabled', storage: 'read-only', installer: 'plan-only', jobs: 'none', destructiveOperations: false });
+        return json(res, 200, { auth: configuredToken ? 'bearer-or-session' : 'session', identity: 'stable-host-identity', firmwareMode: 'boot-evidence-only', diskIdentity: 'lsblk-read-only', diskHealth: 'lsblk-state-only', smartProbing: 'disabled', storage: 'read-only', installer: 'disposable-image-plan-and-confirmation', jobs: 'none', destructiveOperations: false });
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/session') return json(res, 200, { authenticated: true });
       if (req.method === 'GET' && url.pathname === '/api/v1/system') return json(res, 200, await system());
@@ -169,7 +170,13 @@ export function createGateway({
       if (req.method === 'GET' && url.pathname === '/api/v1/audit') return json(res, 200, { entries: audit.list() });
       if (req.method === 'GET' && url.pathname === '/api/v1/jobs') return json(res, 200, { jobs: jobs.list() });
       if (req.method === 'POST' && url.pathname === '/api/v1/install/plan') {
-        return json(res, 200, planInstallation(await body(req), { disks: await disks() }));
+        return json(res, 200, await installer.plan(await body(req)));
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/install/confirm') {
+        return json(res, 200, installer.confirm(await body(req)));
+      }
+      if (req.method === 'POST' && url.pathname === '/api/v1/install/execute-image') {
+        return json(res, 200, await installer.executeToImage(await body(req)));
       }
       return json(res, 404, { error: 'not_found' });
     } catch (error) {
