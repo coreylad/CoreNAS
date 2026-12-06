@@ -1,0 +1,12 @@
+{
+  "name": "@corenas/gateway",
+  "private": true,
+  "version": "0.1.0-prealpha",
+  "type": "module",
+  "description": "CoreNAS local read-only gateway and installer safety seam",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}

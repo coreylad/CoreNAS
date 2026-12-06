@@ -68,37 +68,41 @@ inventory shows no storage mutation.
 **Exit:** a disposable VM boots the image and inventories hardware without
 modifying any block device.
 
-### Now 3: Define the gateway seam
+### Now 3: Read-only gateway vertical slice
 
-Status: **not started**
+Status: **in progress** — local API and safety seam implemented; UI integration,
+authentication, and production serving remain.
 
-- Choose TypeScript or Go using measured footprint and contributor cost.
-- Specify typed local endpoints for system, network, disks, jobs, and health.
-- Keep all storage operations read-only initially.
-- Define error, audit, and capability states that the mock UI can later consume.
+- [x] Implement a dependency-free local Node gateway with health, system,
+      network, disk, and storage-status endpoints.
+- [x] Add fixture-backed contract tests without inspecting host disks.
+- [x] Add an installer plan endpoint that requires disk identity and backup
+      acknowledgment but always returns non-executable, destructive=false.
+- [x] Add a read-only storage service seam that fails closed for mutations.
+- [ ] Choose the long-term runtime and authentication model.
+- [ ] Serve the built web app and define audit/capability states.
 
 **Dependencies:** Now 1; no storage backend is required.
 
-**Proof/tests:** API schema and contract tests; gateway serves the existing
-static build; invalid/authenticated requests fail safely; no generic shell
-endpoint exists.
+**Proof/tests:** services/gateway npm test; injected fixture providers; no
+write endpoint, generic shell, partition, format, wipe, or pool operation.
 
 **Exit:** the UI can obtain real read-only system/inventory data through a
 documented local API without exposing credentials or disk mutation.
 
 ## Next — ownership, installer safety, and storage
 
-### Next 1: Read-only appliance services
+### Next 1: Complete read-only appliance services
 
-- Implement hardware and disk inventory with stable identity, serial, model,
-  transport, size, health, and firmware mode.
-- Add read-only network/system status and low-memory resource reporting.
-- Define Debian package/service boundaries and disable VMs, transcoding, and
-  apps by default.
-- Add an optional TrueNAS compatibility/migration adapter only behind a
-  separate capability; it must not be required by the appliance.
+- [x] Establish the initial disk, network, and system inventory service seam.
+- [ ] Add health, firmware mode, and richer stable disk identity reporting.
+- [ ] Define Debian package/service boundaries and disable VMs, transcoding,
+      and apps by default.
+- [ ] Add an optional TrueNAS compatibility/migration adapter only behind a
+      separate capability; it must not be required by the appliance.
 
-**Dependencies:** Now 2 and Now 3.
+**Dependencies:** Now 2 and Now 3; the current gateway slice is not sufficient
+for production installation or storage management.
 
 **Proof/tests:** unit tests with fixture inventories; disposable VM checks;
 M72e inventory capture; adapter tests against a disposable or mock TrueNAS
