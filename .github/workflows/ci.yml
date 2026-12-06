@@ -31,3 +31,38 @@ jobs:
 
       - name: Typecheck and build
         run: npm run build
+
+  gateway:
+    name: Gateway and appliance contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm --prefix apps/web ci
+
+      - name: Build web bundle
+        run: npm --prefix apps/web run build
+
+      - name: Test gateway
+        run: npm --prefix services/gateway test
+
+      - name: Run fixture-only gateway harness
+        run: npm --prefix services/gateway run test:harness
+
+      - name: Check Debian scripts and contract
+        run: |
+          bash -n deploy/debian/build.sh deploy/debian/build-demo-iso.sh
+          bash -n deploy/debian/config/includes.chroot/usr/local/libexec/corenas-hardware-discovery
+          deploy/debian/build.sh --check
+
+      - name: Check diff formatting
+        run: git diff --check
