@@ -1,89 +1,224 @@
-# Roadmap
+# CoreNAS execution roadmap
 
-CoreNAS is a **Debian-native, low-end-first NAS appliance**. The Lenovo
+CoreNAS is a Debian-native, low-end-first NAS appliance. The Lenovo
 ThinkCentre M72e is the reference target. Storage-backed work targets 8 GiB
 RAM as a practical minimum and 12–16 GiB as preferred, with low CPU/RAM use,
 wired Ethernet, and SSD boot. 4–8 GiB systems remain UI/gateway-only or
 constrained lab targets until a lighter backend exists.
 
-TrueNAS SCALE/CORE and historical build systems are optional research,
-compatibility, migration, and interoperability inputs. They are not the base
-OS, installer dependency, or active baseline.
+TrueNAS SCALE/CORE and historical builders are optional research, migration,
+compatibility, and interoperability inputs. They are never dependencies for
+the Debian image, installer, runtime, or release process.
 
-## Phase 0 — Foundation (current)
+## How to read this roadmap
 
-- [x] Repository, license, contributing, security docs.
-- [x] Architecture and API contract sketch.
-- [x] React UI prototype with mock data.
-- [x] Debian live/demo installer scaffold with safe staging.
-- [ ] Design review with storage operators.
-- [ ] Decide gateway runtime (TypeScript vs Go).
-- [ ] CI: lint, typecheck, build.
+Every phase has:
 
-**Exit:** a contributor can clone, install, and see the prototype in under five
-minutes.
+- **Dependencies:** prerequisites that must be complete first.
+- **Proof:** the smallest evidence required; prose or an untested mock is not
+  completion.
+- **Exit:** a concrete gate before the next phase starts.
 
-## Phase 1 — Safe Debian demo image
+No phase authorizes target-disk writes by itself. Destructive behavior requires
+the separate installer safety gate in Phase 3.
 
-- [ ] Reproduce the live-build toolchain in a disposable Debian build VM.
-- [ ] Boot a read-only UEFI x86_64 demo image in a disposable VM.
-- [ ] Serve the CoreNAS UI and run first-boot hardware discovery.
-- [ ] Capture build manifest, checksums, and resource measurements.
-- [ ] Keep all target-disk operations disabled.
+## Now — foundation and safe demo
 
-**Exit:** the image boots and inventories hardware without modifying storage.
+### Now 1: Keep the repository honest
 
-## Phase 2 — Read-only appliance services
+Status: **in progress**
 
-- [ ] Implement the gateway and typed local API.
-- [ ] Add disk inventory with stable identity, serial, transport, size, and health.
-- [ ] Add read-only system, network, and storage status.
-- [ ] Define Debian package/service boundaries and low-memory defaults.
-- [ ] Add optional TrueNAS API/migration adapter without making it a dependency.
+- Keep the React/Vite UI explicitly mock-backed and the gateway explicitly a
+  placeholder.
+- Keep Debian as the only active product base and installer direction.
+- Keep the TrueNAS manifests/workflows labelled research-only.
+- Extend CI beyond the current web build to run documentation, shell syntax,
+  and non-destructive Debian scaffold checks.
 
-**Exit:** a lab user can inspect an installed or live system through CoreNAS
-without changing storage.
+**Dependencies:** repository and decision 0007.
 
-## Phase 3 — Installer and storage ownership
+**Proof/tests:** npm ci and npm run build in apps/web; bash -n for scaffold
+scripts; deploy/debian/build.sh --check; git diff --check; research workflow
+assertions show manual-only/no push trigger.
 
-- [ ] First-boot wizard: language, network, admin account, and discovery.
-- [ ] Installer plan preview with target disk selection.
-- [ ] Require backup acknowledgment and a second destructive confirmation.
-- [ ] Implement and test OpenZFS/ZFS integration.
-- [ ] Implement SMB/NFS shares, permissions, datasets, and snapshots.
-- [ ] Add audit logs, recovery mode, and configuration export.
+**Exit:** CI and local checks distinguish a passing UI prototype from a
+buildable or installable appliance, and no document calls TrueNAS the product
+baseline.
 
-**Exit:** a cautious user can install to a spare disk and create a tested share
-with an auditable plan.
+### Now 2: Reproducible Debian live/demo artifact
 
-## Phase 4 — Lifecycle and low-end validation
+Status: **not started**
 
-- [ ] Upgrade and rollback path for the Debian appliance.
-- [ ] Recovery after interrupted upgrade, disk replacement, and failed boot.
-- [ ] Validate the M72e: SATA/USB topology, Realtek networking, firmware, SMART,
-      thermal behavior, and reboot reliability.
-- [ ] Define constrained 4–8 GiB mode; disable VMs, transcoding, and apps by default.
-- [ ] Disposable VM and spare-hardware tests for every destructive operation.
-- [ ] Signed releases, checksums, support matrix, and release runbooks.
+- Use a disposable Debian build VM, not the Gateway.
+- Produce a UEFI x86_64 live/demo image with the static UI and read-only
+  first-boot hardware discovery.
+- Capture input versions, resource measurements, file manifest, and checksums.
+- Keep the default demo path inventory-only: no partitioning, formatting, pool
+  import/creation, or installation.
+
+**Dependencies:** Now 1; operator-provided Debian live-build/xorriso toolchain;
+disposable VM with capacity recorded before build.
+
+**Proof/tests:** build log and manifest; boot in a disposable UEFI VM; verify the
+UI loads, discovery reports CPU/memory/disks/network, and a before/after disk
+inventory shows no storage mutation.
+
+**Exit:** a disposable VM boots the image and inventories hardware without
+modifying any block device.
+
+### Now 3: Define the gateway seam
+
+Status: **not started**
+
+- Choose TypeScript or Go using measured footprint and contributor cost.
+- Specify typed local endpoints for system, network, disks, jobs, and health.
+- Keep all storage operations read-only initially.
+- Define error, audit, and capability states that the mock UI can later consume.
+
+**Dependencies:** Now 1; no storage backend is required.
+
+**Proof/tests:** API schema and contract tests; gateway serves the existing
+static build; invalid/authenticated requests fail safely; no generic shell
+endpoint exists.
+
+**Exit:** the UI can obtain real read-only system/inventory data through a
+documented local API without exposing credentials or disk mutation.
+
+## Next — ownership, installer safety, and storage
+
+### Next 1: Read-only appliance services
+
+- Implement hardware and disk inventory with stable identity, serial, model,
+  transport, size, health, and firmware mode.
+- Add read-only network/system status and low-memory resource reporting.
+- Define Debian package/service boundaries and disable VMs, transcoding, and
+  apps by default.
+- Add an optional TrueNAS compatibility/migration adapter only behind a
+  separate capability; it must not be required by the appliance.
+
+**Dependencies:** Now 2 and Now 3.
+
+**Proof/tests:** unit tests with fixture inventories; disposable VM checks;
+M72e inventory capture; adapter tests against a disposable or mock TrueNAS
+endpoint only if the adapter is implemented.
+
+**Exit:** a lab user can inspect a Debian CoreNAS system and its disks without
+any write-capable endpoint enabled.
+
+### Next 2: Installer safety boundary
+
+- Show stable disk identity before presenting any installation action.
+- Require backup acknowledgment, explicit target selection, and a second
+  destructive confirmation.
+- Generate an auditable installation plan before partitioning or formatting.
+- Provide configuration export, recovery mode, and an interrupted-install
+  path.
+- Keep a dry-run planner and simulator separate from real block-device code.
+
+**Dependencies:** Next 1; disposable VM snapshots; test fixtures for missing
+serials, USB disks, duplicate models, and degraded health.
+
+**Proof/tests:** automated planner tests; UI/API confirmation tests; disposable
+VM install simulation; negative tests prove that omitted confirmation cannot
+reach a write operation.
+
+**Exit:** the installer can explain and simulate a complete plan while all
+destructive operations remain disabled by default.
+
+### Next 3: Storage-backed Debian profile
+
+- Select and validate Debian kernel/userspace/OpenZFS packaging strategy.
+- Implement OpenZFS/ZFS discovery first, then pool/dataset/snapshot operations.
+- Add SMB/NFS shares, permissions, quotas, and job progress.
+- Define encryption, replacement, import, and recovery behavior before
+  enabling destructive UI actions.
+
+**Dependencies:** Next 1 and Next 2; disposable VM test matrix; spare disks;
+documented backup and recovery procedure.
+
+**Proof/tests:** disposable VM pool tests; import/export and reboot tests;
+SMB/NFS interoperability tests; interruption and recovery tests; no test uses
+the Gateway host or irreplaceable data.
+
+**Exit:** a spare-disk or disposable-VM system can create and recover a tested
+share through CoreNAS with an auditable job and no undocumented shell steps.
+
+## Later — lifecycle and low-end release gates
+
+### Later 1: M72e hardware validation
+
+- Confirm BIOS/UEFI mode, CPU feature set, RAM, SATA/USB topology, and SSD boot.
+- Validate the RTL8111/8168/8211/8411 wired NIC, link stability, and reboot.
+- Check SMART visibility, USB enclosure behavior, controller mode, thermals,
+  and disk health.
+- Treat the single 3 TB USB disk as non-redundant lab storage only; never use
+  it for irreplaceable production data.
+- Record exact supported/unsupported combinations rather than claiming that
+  every M72e variant is supported.
+
+**Dependencies:** Next 1–3; spare/replaceable media; confirmed backup; no
+installer test on the existing disks without explicit separate authorization.
+
+**Proof/tests:** repeatable cold/warm boot matrix; network soak; disk
+disconnect/reconnect observation; SMART and recovery logs; before/after disk
+identity evidence.
+
+**Exit:** the reference M72e has a documented support profile and known
+failure modes, with no unreviewed destructive test.
+
+### Later 2: Upgrades, rollback, and recovery
+
+- Implement signed/versioned Debian appliance updates.
+- Test interrupted upgrades, failed boot, rollback, config restore, pool import,
+  disk replacement, and recovery-mode networking.
+- Publish release manifests, checksums, support matrix, and runbooks.
+
+**Dependencies:** stable storage services and installer boundary; disposable
+VM snapshots; M72e support profile.
+
+**Proof/tests:** fault-injection VM runs and recovery drills; upgrade/rollback
+logs; restored configuration and share verification.
+
+**Exit:** a release can be upgraded or recovered without silently losing
+configuration or storage access.
+
+### Later 3: Low-end release
+
+- Define the 4–8 GiB constrained mode and its explicit non-storage guarantees.
+- Measure idle/peak RAM, CPU, boot time, and disk footprint on the M72e.
+- Disable or omit features that exceed the supported resource envelope.
+- Establish signed artifacts, reproducible build records, security response, and
+  a clear no-production-data warning until the release gate passes.
+
+**Dependencies:** all earlier phases and lifecycle proof.
+
+**Proof/tests:** resource-budget runs on 8 GiB and 12–16 GiB profiles; UEFI boot;
+storage/recovery regression suite; documented security and support review.
 
 **Exit:** an installable Debian CoreNAS release is safe to evaluate on spare
-low-end hardware.
+low-end hardware and its limits are visible before installation.
+
+## Next three concrete engineering tasks
+
+1. **Add CI contract checks:** run the apps/web build, scaffold shell syntax,
+   deploy/debian/build.sh --check, and git diff --check in a dedicated
+   non-destructive job; keep all image builds manual.
+2. **Specify the read-only gateway contract:** add the endpoint/schema,
+   capability states, and fixture inventory format for system, network, disks,
+   and jobs; do not enable writes.
+3. **Build the disposable Debian demo proof:** provision an isolated Debian VM,
+   run the existing staging/build path, boot the resulting UEFI demo image,
+   and capture the manifest, resource measurements, and no-disk-mutation
+   evidence.
 
 ## Research-only tracks
 
-- [ ] Review the pinned historical SCALE and CORE metadata for migration,
-      compatibility, and storage behavior.
-- [ ] Keep their manual workflows disabled unless a deliberately provisioned
-      research runner exists.
-- [ ] Never make a TrueNAS source tree, ISO, middleware package, or build host a
-      Debian CoreNAS prerequisite.
-
-## Later
-
-- Snapshot browser with file-level restore.
-- Replication setup in plain language.
-- Curated apps only after the core storage profile is stable.
-- Mobile-friendly monitoring, alerts, accessibility audit, and localization.
+- Review pinned historical SCALE and CORE metadata for migration and
+  compatibility lessons.
+- Keep their workflows manual and research-only; no matching runner or source
+  checkout is required for normal development.
+- Never make a TrueNAS source tree, ISO, middleware package, or historical
+  builder a Debian CoreNAS prerequisite.
 
 ## Non-goals for v1
 
