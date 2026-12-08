@@ -137,7 +137,15 @@ GRUBCFG
 "$GRUB_FILE" --is-x86_64-efi "$BUILD_DIR/iso/EFI/BOOT/BOOTX64.EFI"
 # GRUB's BIOS CD stage loads a standalone core with the same installer menu.
 mkdir -p "$BUILD_DIR/iso/boot/grub/i386-pc"
-"$GRUB_STANDALONE" --format=i386-pc --directory=/usr/lib/grub/i386-pc   --modules='biosdisk part_gpt part_msdos fat ext2 iso9660 linux normal search search_fs_file configfile serial'   --output="$BUILD_DIR/bios-core.img" "boot/grub/grub.cfg=$BUILD_DIR/grub.cfg"
+# --modules only preloads modules; without --install-modules the standalone
+# memdisk still contains ALL modules and can exceed the i386-pc core limit.
+# Keep a text menu (no fonts, translations or themes) and resolve dependencies
+# through GRUB itself. biosdisk/iso9660 cover CD and hybrid-disk media access.
+BIOS_MODULES='biosdisk part_gpt part_msdos fat ext2 iso9660 linux normal search search_fs_file configfile serial'
+"$GRUB_STANDALONE" --format=i386-pc --directory=/usr/lib/grub/i386-pc \
+  --install-modules="$BIOS_MODULES" --modules="$BIOS_MODULES" \
+  --fonts='' --locales='' --themes='' --compress=xz \
+  --output="$BUILD_DIR/bios-core.img" "boot/grub/grub.cfg=$BUILD_DIR/grub.cfg"
 cat /usr/lib/grub/i386-pc/cdboot.img "$BUILD_DIR/bios-core.img" > "$BUILD_DIR/iso/boot/grub/i386-pc/eltorito.img"
 
 
