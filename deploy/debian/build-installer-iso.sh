@@ -29,6 +29,11 @@ for tool in sfdisk mkfs.ext4 mount umount lsblk blkid partprobe tar python3; do
   command -v "$tool" >/dev/null || { echo "error: required installer tool unavailable: $tool" >&2; exit 1; }
 done
 
+# Both firmware targets must exist before any expensive build work.
+for file in /usr/lib/grub/i386-pc/{modinfo.sh,cdboot.img,boot_hybrid.img,linux.mod,normal.mod,iso9660.mod} /usr/lib/grub/x86_64-efi/modinfo.sh; do
+  [[ -r "$file" ]] || { echo "error: required GRUB platform file unavailable: $file (install grub-pc-bin and grub-efi-amd64-bin)" >&2; exit 1; }
+done
+
 KERNEL=${CORENAS_KERNEL:-}
 if [[ -z "$KERNEL" ]]; then
   KERNEL=$(find /boot -maxdepth 1 -type f -name 'vmlinuz-*-generic' -print 2>/dev/null | sort -V | tail -n 1)
@@ -130,6 +135,11 @@ GRUBCFG
   --output="$BUILD_DIR/iso/EFI/BOOT/BOOTX64.EFI" \
   "boot/grub/grub.cfg=$BUILD_DIR/grub.cfg"
 "$GRUB_FILE" --is-x86_64-efi "$BUILD_DIR/iso/EFI/BOOT/BOOTX64.EFI"
+# GRUB's BIOS CD stage loads a standalone core with the same installer menu.
+mkdir -p "$BUILD_DIR/iso/boot/grub/i386-pc"
+"$GRUB_STANDALONE" --format=i386-pc --directory=/usr/lib/grub/i386-pc   --modules='biosdisk part_gpt part_msdos fat ext2 iso9660 linux normal search search_fs_file configfile serial'   --output="$BUILD_DIR/bios-core.img" "boot/grub/grub.cfg=$BUILD_DIR/grub.cfg"
+cat /usr/lib/grub/i386-pc/cdboot.img "$BUILD_DIR/bios-core.img" > "$BUILD_DIR/iso/boot/grub/i386-pc/eltorito.img"
+
 
 (
   cd "$BUILD_DIR/installer-root"
@@ -164,12 +174,14 @@ dd if=/dev/zero of="$BUILD_DIR/iso/EFI/BOOT/efiboot.img" bs=1M count=8 status=no
 "$MCOPY" -i "$BUILD_DIR/iso/EFI/BOOT/efiboot.img" -s "$BUILD_DIR/efi-copy/EFI" ::EFI
 
 rm -f "$OUT" "$OUT.sha256" "$OUT.manifest"
-"$XORRISO" -as mkisofs -iso-level 3 -volid CORENAS_INSTALLER -eltorito-alt-boot -e EFI/BOOT/efiboot.img -no-emul-boot -isohybrid-gpt-basdat -output "$OUT" "$BUILD_DIR/iso"
+"$XORRISO" -as mkisofs -iso-level 3 -volid CORENAS_INSTALLER   --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img -partition_offset 16   -b boot/grub/i386-pc/eltorito.img -c boot/grub/boot.cat   -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info   -eltorito-alt-boot -e EFI/BOOT/efiboot.img -no-emul-boot -isohybrid-gpt-basdat -output "$OUT" "$BUILD_DIR/iso"
 sha256sum "$OUT" > "$OUT.sha256"
 cat > "$OUT.manifest" <<MANIFEST
 version=$VERSION
 architecture=x86_64
-boot=UEFI
+boot=BIOS+UEFI
+installer_boot=BIOS+UEFI
+installed_boot=UEFI
 mode=product-pre-alpha
 disk_policy=installer-safe
 install_layout=gpt-efi-ext4

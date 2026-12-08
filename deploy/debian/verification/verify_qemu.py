@@ -117,12 +117,43 @@ class Conversation:
         return COMPLETE in self.data
 
 
+
+BIOS_REFUSAL = b'BIOS installer boot verified; boot in UEFI to install.'
+
+
+class BiosConversation:
+    def __init__(self):
+        self.data = b''
+
+    def feed(self, chunk, send):
+        self.data += chunk
+        if len(self.data) > 1024 * 1024:
+            raise RuntimeError('BIOS serial limit exceeded')
+        if any(m in self.data for m in FATAL_SERIAL + RUNTIME_SERIAL):
+            raise RuntimeError('BIOS guest failed')
+        if any(m in self.data for m in (COMPLETE, *(p[0] for p in PROMPTS))):
+            raise RuntimeError('BIOS reached install prompts or completion')
+        return (b'CoreNAS Installer' in self.data and BIOS_REFUSAL in self.data
+                and b'Install refused; no disks were changed.' in self.data)
+
+
+def validate_iso_report(report):
+    # Require two distinct bootable catalog entries, not filenames or prose.
+    entries = re.findall(rb'El Torito boot img\s*:\s*(\d+)\s+(BIOS|UEFI)\s+y\s+', report)
+    if {platform for _, platform in entries} != {b'BIOS', b'UEFI'} or len({n for n, _ in entries}) < 2:
+        raise ValueError('ISO lacks distinct bootable BIOS/UEFI El Torito entries')
+    for item in (b'grub2-mbr', b'eltorito.img', b'efiboot.img',
+                 b'target-initrd.img', b'BOOTX64.EFI', b'vmlinuz', b'installer-initrd.img'):
+        if item not in report:
+            raise ValueError('ISO lacks hybrid system area or payload; see iso-validation.log')
+
+
 class VM:
-    def __init__(self, command, log):
+    def __init__(self, command, log, conversation=None):
         self.command, self.log = command, log
         self.process = None
         self.pending = b''
-        self.conversation = Conversation()
+        self.conversation = conversation or Conversation()
 
     def __enter__(self):
         self.file = open(self.log, 'wb')
@@ -176,7 +207,7 @@ class VM:
             self.file.close()
 
 
-def command(qemu, code, variables, disk, iso=None, port=None):
+def command(qemu, code, variables, disk, iso=None, port=None, bios=False):
     result = [qemu, '-machine', 'pc', '-accel', 'tcg',
               # Host tools/libraries are copied into both initrds. qemu64 (the
               # implicit default) lacks AVX/XSAVE and cannot run newer runtimes.
@@ -193,6 +224,12 @@ def command(qemu, code, variables, disk, iso=None, port=None):
               '-boot', 'order=d' if iso else 'order=c']
     if iso:
         result += ['-drive', f'file={iso},format=raw,if=ide,index=2,media=cdrom,readonly=on']
+    if bios:
+        # QEMU pc defaults to SeaBIOS; never attach OVMF pflash in this phase.
+        for value in (f'if=pflash,format=raw,readonly=on,file={code}',
+                      f'if=pflash,format=raw,file={variables}'):
+            index = result.index(value)
+            del result[index-1:index+1]
     return result
 
 
@@ -237,16 +274,34 @@ def run(args, out):
         version = subprocess.run(version_cmd, capture_output=True, timeout=15, check=True)
         with open(out / 'tool-versions.log', 'ab') as f:
             f.write(version.stdout + version.stderr)
-    cmd = [xorriso, '-indev', str(iso), '-report_el_torito', 'plain', '-ls', '/payload', '/boot']
+    cmd = [xorriso, '-indev', str(iso), '-report_el_torito', 'plain', '-report_system_area', 'plain', '-ls', '/payload', '/boot']
     record(cmd)
     result = subprocess.run(cmd, capture_output=True, timeout=60)
     report = result.stdout + result.stderr
     (out / 'iso-validation.log').write_bytes(report)
-    if result.returncode or b'UEFI' not in report or any(p not in report for p in (b'target-initrd.img', b'BOOTX64.EFI', b'vmlinuz', b'installer-initrd.img')):
-        raise ValueError('ISO lacks UEFI boot or installer payload; see iso-validation.log')
+    if result.returncode:
+        raise ValueError('ISO inspection failed; see iso-validation.log')
+    validate_iso_report(report)
     disk = out / 'disposable-sda.raw'
     with open(disk, 'xb') as f:
         f.truncate(8 * 1024**3)
+    # BIOS is a prompt/refusal gate only, never an installation success.
+    cmd = command(qemu, code, template, disk, iso=iso, bios=True)
+    record(cmd)
+    with VM(cmd, out / 'serial-bios.log', conversation=BiosConversation()) as vm:
+        deadline = time.monotonic() + args.install_timeout
+        while time.monotonic() < deadline:
+            if vm.pump():
+                break
+        else:
+            raise TimeoutError('BIOS installer refusal deadline exceeded')
+    with open(disk, 'rb') as f:
+        if any(any(block) for block in iter(lambda: f.read(1024 * 1024), b'')):
+            raise RuntimeError('BIOS phase modified disposable disk')
+    (out / 'bios-checks.json').write_text(json.dumps({
+        'installer_boot': 'BIOS', 'uefi_required_refusal': True,
+        'install_prompts_reached': False, 'disk_unchanged': True,
+        'installed_boot': 'UEFI-only'}, indent=2) + '\n')
     # Never reuse install firmware NVRAM: installed boot proves fallback loader.
     for phase in ('install', 'boot'):
         shutil.copyfile(template, out / (phase + '-vars.fd'))
@@ -326,7 +381,7 @@ def main(argv=None):
         out.mkdir(mode=0o700)
     except OSError:
         p.error('output must be a new directory under an existing real parent')
-    for name in ('serial-install.log', 'serial-boot.log', 'commands.txt'):
+    for name in ('serial-bios.log', 'serial-install.log', 'serial-boot.log', 'commands.txt'):
         (out / name).touch()
     def interrupted(signum, _frame):
         raise InterruptedError('signal ' + str(signum))

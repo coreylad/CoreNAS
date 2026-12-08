@@ -6,7 +6,7 @@ on:
       version:
         description: Pre-alpha version (0.x.y-pre-alpha.n only; v1 is intentionally disabled)
         required: true
-        default: 0.1.0-pre-alpha.1
+        default: 0.1.0-pre-alpha.4
         type: string
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y busybox cpio dosfstools grub-efi-amd64-bin grub-common linux-image-generic mtools xorriso zstd qemu-system-x86 ovmf
+          sudo apt-get install -y busybox cpio dosfstools grub-efi-amd64-bin grub-pc-bin grub-common linux-image-generic mtools xorriso zstd qemu-system-x86 ovmf
           sudo chmod a+r /boot/vmlinuz-*
 
       - name: Set up Node
@@ -82,9 +82,13 @@ jobs:
           (cd "$(dirname "$iso")" && sha256sum "$(basename "$iso")") > "$sha"
           grep -Fx 'mode=product-pre-alpha' "$manifest"
           grep -Fx 'disk_policy=installer-safe' "$manifest"
-          grep -Fx 'boot=UEFI' "$manifest"
+          grep -Fx 'boot=BIOS+UEFI' "$manifest"
+          grep -Fx 'installer_boot=BIOS+UEFI' "$manifest"
+          grep -Fx 'installed_boot=UEFI' "$manifest"
           grub-file --is-x86_64-efi deploy/debian/build/installer-iso/iso/EFI/BOOT/BOOTX64.EFI
-          xorriso -indev "$iso" -report_el_torito as_mkisofs 2>&1 | grep -Fx -- "-e '/EFI/BOOT/efiboot.img'"
+          report=$(xorriso -indev "$iso" -report_el_torito plain 2>&1)
+          grep -Eq 'El Torito boot img *: *[0-9]+ +BIOS +y' <<< "$report"
+          grep -Eq 'El Torito boot img *: *[0-9]+ +UEFI +y' <<< "$report"
           echo "iso=$iso" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
@@ -142,9 +146,12 @@ jobs:
           cat > "$notes" <<EOF
           CoreNAS $VERSION pre-alpha installer image.
 
-          The installer completed a disposable UEFI VM installation and installed-system
-          boot, including an authenticated gateway health check. This remains pre-alpha;
-          physical hardware, storage sharing, upgrades and recovery are not verified.
+          The previous installer ISO supported UEFI boot only. This installer medium
+          boots in both BIOS and UEFI environments. Installation and installed-system
+          boot are verified in UEFI mode, including an authenticated gateway health check;
+          legacy BIOS installation and installed-system boot are not supported.
+          This remains pre-alpha; physical hardware, storage sharing, upgrades and
+          recovery are not verified.
           EOF
           set +e
           git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null

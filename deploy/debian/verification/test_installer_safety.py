@@ -45,6 +45,18 @@ class InstallerSafetyTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as root:
    return subprocess.run(['sh', '-c', HELPERS + MOCKS + '\nSAFETY_SYSFS_ROOT=' + shlex.quote(root) + '\n' + setup + '\n' + (action or f"safety_identity '{target}' /dev/sr0\n")], text=True, capture_output=True)
 
+ def test_firmware_gate(self):
+  with tempfile.TemporaryDirectory() as root:
+   action = 'SAFETY_FIRMWARE_ROOT=' + shlex.quote(root) + '; safety_firmware'
+   r = self.gate(action=action)
+   self.assertNotEqual(r.returncode, 0)
+   self.assertIn('boot in UEFI to install', r.stdout)
+   Path(root, 'efi').mkdir()
+   self.assertEqual(self.gate(action=action).returncode, 0)
+  main = INIT.read_text().split('# INSTALLER_MAIN', 1)[1]
+  self.assertLess(main.index('safety_firmware ||'), main.index('mdev -s'))
+  self.assertLess(main.index('safety_firmware ||'), main.index('read target'))
+
  def test_valid(self):
   r = self.gate()
   self.assertEqual(r.returncode, 0, r.stderr)

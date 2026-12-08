@@ -105,12 +105,25 @@ safety_partition() {
   printf 'label: gpt\n,512M,U\n,,L\n' | sfdisk --wipe always "$1"
 }
 
+safety_firmware() {
+  [ -d "${SAFETY_FIRMWARE_ROOT:-/sys/firmware}/efi" ] || {
+    echo 'CoreNAS Installer'
+    echo 'BIOS installer boot verified; boot in UEFI to install.'
+    echo 'Install refused; no disks were changed.'
+    return 1
+  }
+}
+
 # INSTALLER_MAIN
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 mkdir -p /proc /sys /dev /run /tmp /mnt /iso
 mount -t proc proc /proc 2>/dev/null || true
 mount -t sysfs sysfs /sys 2>/dev/null || true
 mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+
+# Refuse unsupported installed-system firmware before disk discovery, prompts,
+# confirmations, or persistent writes. A BIOS boot is a diagnostic gate only.
+safety_firmware || { while :; do sleep 3600; done; }
 
 if [ -x /bin/mdev ]; then
   echo /sbin/mdev > /proc/sys/kernel/hotplug 2>/dev/null || true

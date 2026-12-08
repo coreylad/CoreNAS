@@ -13,6 +13,35 @@ import verify_qemu as v
 
 
 class HarnessTests(unittest.TestCase):
+    def test_bios_refusal_split_and_never_prompts(self):
+        data = (b'CoreNAS Installer\n' + v.BIOS_REFUSAL +
+                b'\nInstall refused; no disks were changed.\n')
+        for split in range(len(data) + 1):
+            c = v.BiosConversation()
+            c.feed(data[:split], lambda _: self.fail('BIOS sent input'))
+            self.assertTrue(c.feed(data[split:], lambda _: self.fail('BIOS sent input')))
+        for forbidden in (v.COMPLETE, *(p[0] for p in v.PROMPTS), *v.FATAL_SERIAL):
+            with self.assertRaises(RuntimeError):
+                v.BiosConversation().feed(data + forbidden, lambda _: None)
+
+    def test_bios_command_no_ovmf(self):
+        cmd = v.command('qemu', '/code', '/vars', '/scratch', iso='/iso', bios=True)
+        self.assertFalse(any('pflash' in a for a in cmd))
+        self.assertIn('order=d', cmd)
+        self.assertFalse(any('/dev/' in a for a in cmd))
+
+    def test_catalog_requires_both_bootable_distinct_entries(self):
+        valid = (b'El Torito boot img : 1 BIOS y none\n'
+                 b'El Torito boot img : 2 UEFI y none\n'
+                 b'grub2-mbr eltorito.img efiboot.img target-initrd.img BOOTX64.EFI vmlinuz installer-initrd.img')
+        v.validate_iso_report(valid)
+        for bad in (valid.replace(b'BIOS y', b'BIOS n'),
+                    valid.replace(b'2 UEFI', b'1 UEFI'),
+                    valid.replace(b'grub2-mbr', b'MBR'),
+                    valid.replace(b'1 BIOS', b'1 UEFI')):
+            with self.assertRaises(ValueError):
+                v.validate_iso_report(bad)
+
     def test_deadline_defaults_and_overrides_recorded(self):
         for extra, expected in (([], (600, 300)),
                                 (['--install-timeout', '1200', '--boot-timeout', '450'], (1200, 450))):
@@ -250,7 +279,7 @@ class HarnessTests(unittest.TestCase):
         health = {'ok': True, 'status': 'read-only-pre-alpha', 'mode': 'pre-alpha-read-only',
                   'checks': {'gateway': 'ok', 'firmwareMode': 'uefi'}, 'identity': {'hostname': 'corenas'}}
         class FakeVM:
-            def __init__(self, cmd, log):
+            def __init__(self, cmd, log, conversation=None):
                 calls.append(cmd)
                 self.conversation = v.Conversation()
                 self.conversation.stage = 3
@@ -273,18 +302,18 @@ class HarnessTests(unittest.TestCase):
             out.mkdir()
             args = argparse.Namespace(iso=iso, ovmf_code=code, ovmf_vars=variables,
                                       install_timeout=10, boot_timeout=10, port=8080)
-            report = b'UEFI target-initrd.img BOOTX64.EFI vmlinuz installer-initrd.img'
+            report = b'El Torito boot img : 1 BIOS y none\nEl Torito boot img : 2 UEFI y none\ngrub2-mbr eltorito.img efiboot.img target-initrd.img BOOTX64.EFI vmlinuz installer-initrd.img'
             with patch.object(v, 'VM', FakeVM), patch.object(v.shutil, 'which', side_effect=lambda x: '/fake/' + x), \
                  patch.object(v.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, report, b'')), \
                  patch.object(v, 'digest', return_value='fake-sha256'), \
                  patch.object(v, 'request', side_effect=[b'<html>CoreNAS</html>', json.dumps(health).encode()]) as request, \
                  patch.object(v.socket, 'socket'):
                 v.run(args, out)
-            self.assertEqual(len(calls), 2)
+            self.assertEqual(len(calls), 3)
             self.assertEqual(request.call_args_list[0].args, (8080, '/'))
             self.assertEqual(request.call_args_list[1].args,
                              (8080, '/api/v1/health', 'in-memory-only'))
-            self.assertFalse(any('test.iso' in arg or 'install-vars' in arg for arg in calls[1]))
+            self.assertFalse(any('test.iso' in arg or 'install-vars' in arg for arg in calls[2]))
             self.assertEqual((out / 'boot-vars.fd').read_bytes(), variables.read_bytes())
             self.assertTrue(json.loads((out / 'installer-checks.json').read_text())['erase_prompt_answered'])
             self.assertNotIn('in-memory-only', (out / 'http-verification.json').read_text())
