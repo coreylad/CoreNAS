@@ -8,6 +8,17 @@ constrained lab targets until a lighter backend exists.
 
 The Debian image, installer, runtime, and release process are self-contained.
 
+## Current release boundary
+
+The pre-alpha.4 image is an installer and read-only gateway prototype. Its
+builder selects a kernel from the build host and copies BusyBox, tools and
+libraries into the image; it is not a package-managed Debian installed system.
+Debian/systemd packaging is the product direction, not an implemented fact.
+QEMU verified UEFI installation, reboot and authenticated UI/health access;
+BIOS boot displays a UEFI-required refusal. VMware Player and physical hardware
+remain unverified. Administrator onboarding, pool creation and SMB publication
+are not complete. Do not describe this release as a working NAS.
+
 ## Current product priority
 
 Ship a real Debian-based NAS distribution for older x86_64 hardware, with the

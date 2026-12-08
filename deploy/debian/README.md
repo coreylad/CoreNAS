@@ -1,9 +1,11 @@
 # Debian CoreNAS installer
 
-This is the active product path for the **Debian-native CoreNAS appliance**:
-a UEFI x86_64 installer ISO under development. End-to-end installation and
-installed-system boot remain unverified.
-
+Debian packaging is the product direction, not the current image implementation.
+The current installer prototype selects a build-host kernel and copies BusyBox,
+tools and libraries; its target root is not a package-managed Debian system.
+QEMU has verified UEFI installation and installed-system boot. BIOS boot only
+shows a refusal directing the operator to UEFI; VMware Player and physical
+hardware have not been verified.
 ## Current implementation
 
 - Explicit `build.sh --check` and `--build` entrypoints.
@@ -52,7 +54,7 @@ machines.
 
 ## Release policy
 
-Publication is disabled pending functional and product gates. The GitHub workflow accepts only `0.x.y-pre-alpha.n` versions, marks the
+The release workflow currently accepts only `0.x.y-pre-alpha.n` versions, marks the
 release pre-release, and rejects stable/v1 version strings. ISO binaries are
 workflow artifacts, not tracked repository files.
 

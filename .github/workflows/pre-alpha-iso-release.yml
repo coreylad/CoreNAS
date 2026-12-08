@@ -150,8 +150,10 @@ jobs:
           boots in both BIOS and UEFI environments. Installation and installed-system
           boot are verified in UEFI mode, including an authenticated gateway health check;
           legacy BIOS installation and installed-system boot are not supported.
-          This remains pre-alpha; physical hardware, storage sharing, upgrades and
-          recovery are not verified.
+          This prototype copies a build-host kernel, BusyBox, tools and libraries;
+          it is not yet a package-managed Debian system or a complete NAS.
+          VMware Player and physical hardware are not verified. Admin onboarding,
+          storage sharing, upgrades and recovery are not complete.
           EOF
           set +e
           git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null

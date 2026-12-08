@@ -16,7 +16,11 @@ their way around a system and want the details available when they need them.
 ## What CoreNAS is being built to do
 
 CoreNAS is in early development. The capabilities below describe the product
-we are building; not all are available yet.
+we are building; not all are available yet. The current pre-alpha image is an
+installer and read-only gateway prototype, not a working NAS distribution. It
+uses a build-host-selected kernel and copied BusyBox, tools and libraries—not a
+package-managed Debian installed system. VMware Player and physical hardware
+have not yet been verified.
 
 **Guided setup.** First boot walks you through creating an administrator
 account and connecting the appliance to your network.
