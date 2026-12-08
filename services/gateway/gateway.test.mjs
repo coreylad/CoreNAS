@@ -9,6 +9,7 @@ async function withServer(fn) {
   const server = createGateway({
     system: async () => ({ hostname: 'fixture', architecture: 'x86_64', firmwareMode: 'uefi', firmwareEvidence: { mode: 'uefi', readOnly: true }, identity: { hostname: 'fixture', machineId: 'fixture-machine' } }),
     network: async () => [{ name: 'enp2s0', address: '192.0.2.10', family: 'IPv4' }],
+    readiness: async () => ({ status: 'degraded', gateway: 'responding', network: { status: 'degraded', internet: 'not-probed' } }),
     disks: async () => [{ id: '/dev/sdb', name: 'sdb', sizeBytes: 3000000000000, type: 'disk', serial: 'fixture-serial', health: { status: 'online', source: 'fixture', readOnly: true } }],
     apiToken: 'test-token',
     configPath: '/tmp/corenas-gateway-test-' + process.pid + '.json',
@@ -57,6 +58,12 @@ test('health and read-only inventory endpoints are available', async () => {
     assert.equal(identityBody.firmwareMode, 'uefi');
 
     const headers = { authorization: 'Bearer test-token' };
+    assert.equal((await fetch(base + '/api/v1/readiness')).status, 401);
+    const readiness = await fetch(base + '/api/v1/readiness', { headers });
+    assert.equal(readiness.status, 200);
+    const readinessBody = await readiness.json();
+    assert.equal(readinessBody.status, 'degraded');
+    assert.equal(readinessBody.network.internet, 'not-probed');
     const capabilities = await fetch(base + '/api/v1/capabilities', { headers });
     const capabilityBody = await capabilities.json();
     assert.equal(capabilityBody.destructiveOperations, false);

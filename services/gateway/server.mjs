@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { collectDisks, collectNetwork, collectSystem } from './inventory.mjs';
+import { collectReadiness } from './readiness.mjs';
 import { createInstallerEngine } from './installer.mjs';
 import { createReadOnlyStorageService } from './storage.mjs';
 import { createZfsAdapter } from './zfs.mjs';
@@ -77,6 +78,7 @@ export function createGateway({
   inventory = {},
   system = collectSystem,
   network = collectNetwork,
+  readiness = collectReadiness,
   disks = collectDisks,
   apiToken = API_TOKEN,
   configPath,
@@ -153,6 +155,9 @@ export function createGateway({
           identity: systemStatus.identity ?? { hostname: systemStatus.hostname ?? null, machineId: null },
           checks: { gateway: 'ok', firmwareMode: systemStatus.firmwareMode ?? 'unknown', diskHealth: 'read-only-contract' },
         });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/v1/readiness') {
+        return json(res, 200, await readiness());
       }
       if (req.method === 'GET' && url.pathname === '/api/v1/identity') {
         const systemStatus = await system();
