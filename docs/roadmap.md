@@ -8,6 +8,19 @@ constrained lab targets until a lighter backend exists.
 
 The Debian image, installer, runtime, and release process are self-contained.
 
+## Current product priority
+
+Ship a real Debian-based NAS distribution for older x86_64 hardware, with the
+ThinkCentre M72e as the reference system. Build the user-facing path from
+first boot and administrator setup through storage, SMB sharing and reboot
+persistence; follow with NFS, apps, updates, backups and recovery. Hardware
+validation is a product milestone, not a substitute for product functionality.
+
+Actual disk operations require explicit identity checks, backup acknowledgement
+and destructive confirmation. Automated builds and CI must not write host block
+devices; isolated tests reduce risk but do not replace real hardware validation.
+Publish only pre-alpha releases, with behavior and compatibility stated honestly.
+
 ## Product experience target
 
 The feature-complete pre-alpha product is a local, approachable appliance with
@@ -50,7 +63,7 @@ Status: **in progress**
   feature-complete product.
 - Extend CI beyond the web build to run gateway tests, fixture harness tests,
   documentation checks, shell syntax, and non-destructive Debian checks.
-- Keep every release at `0.x.y-pre-alpha.n` until the owner authorizes v1.
+- Keep every release at `0.x.y-pre-alpha.n`; stable releases are not authorized.
 
 **Dependencies:** repository and decision 0007.
 
@@ -70,8 +83,8 @@ Status: **in progress**
   QEMU/OVMF and installs to a selected disk only after the disk-identity
   display, backup acknowledgment, and second confirmation.
 - Capture input versions, resource measurements, file manifest, and checksums.
-- Keep the installer out of product releases until the storage, sharing,
-  health, recovery, and low-end gates pass.
+- Publish verified installer builds as pre-alpha releases; state which product
+  features and hardware remain unverified.
 
 **Dependencies:** Now 1; operator-provided Debian build toolchain;
 disposable VM with capacity recorded before build.
