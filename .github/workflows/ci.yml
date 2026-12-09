@@ -58,6 +58,9 @@ jobs:
       - name: Run fixture-only gateway harness
         run: npm --prefix services/gateway run test:harness
 
+      - name: Test unactivated packaged-root inspector
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/debian/verification -p 'test_packaged_root.py' -v
+
       - name: Check Debian scripts and contract
         run: |
           bash -n deploy/debian/build.sh deploy/debian/build-installer-iso.sh
